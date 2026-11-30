@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { adminApi, type AdminCollege, type AdminDistrict, type AdminUniversity } from "../../lib/admin-api";
+import { useUrlState } from "../../lib/use-url-state";
 import { useListView } from "../../lib/use-list-view";
 import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { ErrorState } from "../../shared/components/error-state";
@@ -40,8 +41,10 @@ interface MasterProps {
 type Editor = { college?: AdminCollege } | null;
 
 export function CollegesSection({ universities, districts }: MasterProps) {
-  const [universityId, setUniversityId] = useState("");
-  const [districtId, setDistrictId] = useState("");
+  // Filters live in the URL (?university=&district=)
+  const [{ university: universityId, district: districtId }, setFilters] = useUrlState({ university: "", district: "" });
+  const setUniversityId = (value: string) => setFilters({ university: value });
+  const setDistrictId = (value: string) => setFilters({ district: value });
   const [colleges, setColleges] = useState<AdminCollege[] | null>(null);
   const [listError, setListError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -100,7 +103,7 @@ export function CollegesSection({ universities, districts }: MasterProps) {
       {listError ? (
         <ErrorState title="Couldn't load colleges" message={listError} onRetry={reload} />
       ) : colleges === null ? (
-        <TableSkeleton headers={["Name", "Code", "University / District", "City", "Status", "Actions"]} rows={10} label="Loading colleges" />
+        <TableSkeleton headers={["Name", "Code", "University", "District", "City", "Status", "Actions"]} rows={10} rowHeight={48} label="Loading colleges" />
       ) : colleges.length === 0 ? (
         <EmptyState
           text={universityId || districtId ? "No colleges match these filters." : "No colleges yet."}
@@ -117,7 +120,8 @@ export function CollegesSection({ universities, districts }: MasterProps) {
                 <tr>
                   <th>Name</th>
                   <th>Code</th>
-                  <th>University / District</th>
+                  <th>University</th>
+                  <th>District</th>
                   <th>City</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -130,10 +134,8 @@ export function CollegesSection({ universities, districts }: MasterProps) {
                     <td className="admin-nowrap">
                       {college.code ?? <span className="admin-warning" title="Acceptance letters need a college code">No code</span>}
                     </td>
-                    <td>
-                      {college.university?.name ?? "—"}
-                      <small className="admin-subtext">{college.district?.name ?? "—"}</small>
-                    </td>
+                    <td>{college.university?.name ?? "—"}</td>
+                    <td>{college.district?.name ?? "—"}</td>
                     <td>{college.city || "—"}</td>
                     <td><ActiveBadge active={college.active} /></td>
                     <td>

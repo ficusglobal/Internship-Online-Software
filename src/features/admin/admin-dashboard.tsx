@@ -1,10 +1,11 @@
-import { BookOpen, Building2, CalendarCheck, CreditCard, FileCheck2, FileText, GraduationCap, Landmark, LayoutDashboard, Library, LogOut, type LucideIcon, Menu, MessageCircle, Settings, ShieldCheck, Users, X } from "lucide-react";
+import { BookOpen, Building2, CalendarCheck, CreditCard, FileCheck2, FileText, GraduationCap, Landmark, LayoutDashboard, Library, type LucideIcon, MessageCircle, Settings, ShieldCheck, Store, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { adminApi, type AdminDistrict, type AdminUniversity } from "../../lib/admin-api";
 import type { AccountRole } from "../../lib/session";
 import { paths } from "../../lib/routes";
 import { AdministratorsSection } from "./admin-administrators";
+import { CafesSection, CafeStudentsPage } from "./admin-cafes";
 import { CollegesSection } from "./admin-colleges";
 import { CoursesSection } from "./admin-courses";
 import { LettersSection } from "./admin-letters";
@@ -12,17 +13,14 @@ import { MastersSection } from "./admin-masters";
 import { ConsentsSection } from "./admin-consents";
 import { Overview } from "./admin-overview";
 import { AcademicSessionsSection, MajorSubjectsSection } from "./admin-reference";
-import { StudentListPanel } from "./admin-student-list";
+import { adminFilterSource, StudentListPanel } from "./student-list-panel";
 import { StudentsSection } from "./admin-students";
 import { WhatsappSection } from "./admin-whatsapp";
-import { Avatar, byName, describeError } from "./admin-ui";
+import { byName, describeError } from "./admin-ui";
+import { AppShell } from "../../shared/components/app-shell";
 import { ConfirmHost } from "../../shared/components/confirm-dialog";
-import { Button } from "../../shared/components/ui";
-import "../../styles/admin-dashboard.css";
-import "../../styles/admin-crud.css";
-import "../../styles/admin-theme.css";
 
-type Section = "overview" | "students" | "consents" | "colleges" | "courses" | "masters" | "reference" | "whatsapp" | "letters" | "administrators";
+type Section = "overview" | "students" | "cafes" | "consents" | "colleges" | "courses" | "masters" | "reference" | "whatsapp" | "letters" | "administrators";
 
 interface SectionConfig {
   id: Section;
@@ -38,6 +36,7 @@ interface SectionConfig {
 const SECTIONS: SectionConfig[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard, superAdminOnly: true, group: "" },
   { id: "students", label: "Students", icon: Users, superAdminOnly: false, group: "People" },
+  { id: "cafes", label: "Cyber cafes", icon: Store, superAdminOnly: true, group: "People" },
   { id: "consents", label: "Consent letters", icon: FileCheck2, superAdminOnly: true, group: "People" },
   { id: "letters", label: "Acceptance letters", icon: FileText, superAdminOnly: true, group: "People" },
   { id: "colleges", label: "Colleges", icon: Building2, superAdminOnly: true, group: "Academics" },
@@ -72,8 +71,9 @@ export function AdminDashboard({ name, accountRole, onLogout }: AdminDashboardPr
   // Unknown sections, and sections this role may not open, fall back to the role's first section
   const current = sections.find((item) => item.id === params.section);
   const section = current?.id;
+  // The second path part is a student id under Students and a cafe id under Cyber cafes
   const studentId = section === "students" ? params.studentId ?? "" : "";
-  const [menuOpen, setMenuOpen] = useState(false);
+  const cafeId = section === "cafes" ? params.studentId ?? "" : "";
   const [universities, setUniversities] = useState<AdminUniversity[]>([]);
   const [districts, setDistricts] = useState<AdminDistrict[]>([]);
   const [loadError, setLoadError] = useState("");
@@ -98,16 +98,12 @@ export function AdminDashboard({ name, accountRole, onLogout }: AdminDashboardPr
     loadMasters();
   }, [loadMasters, masterKey]);
 
-  // Opening a section starts at the top of the page, and the phone menu closes
-  const choose = (next: string) => {
-    navigate(paths.adminSection(next));
-    setMenuOpen(false);
-    window.scrollTo({ top: 0 });
-  };
+  const choose = (next: string) => navigate(paths.adminSection(next));
 
   const openStudent = (id: string) => navigate(paths.adminStudent(id));
+  const openCafe = (id: string) => navigate(paths.adminCafe(id));
 
-  const invalidPath = !section || (params.studentId !== undefined && section !== "students");
+  const invalidPath = !section || (params.studentId !== undefined && section !== "students" && section !== "cafes");
 
   if (invalidPath) return <Navigate to={paths.adminSection(defaultSection)} replace />;
 
@@ -120,74 +116,16 @@ export function AdminDashboard({ name, accountRole, onLogout }: AdminDashboardPr
   }, []);
 
   return (
-    <div className="admin-app admin-scope">
-      <header className="admin-topbar">
-        <button
-          type="button"
-          className="admin-menu-button"
-          aria-label={menuOpen ? "Close menu" : "Open menu"}
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          {menuOpen ? <X size={20} /> : <Menu size={20} />}
-        </button>
-        <div className="admin-brand">
-          <span className="brand-mark">
-            <GraduationCap size={18} />
-          </span>
-          <span>Ficus Global</span>
-          <small>{superAdmin ? "Admin" : "University admin"}</small>
-        </div>
-        <div className="admin-topbar-user">
-          <div className="admin-user-chip">
-            <Avatar name={name} size="sm" />
-            <span className="admin-user-text">
-              <strong>{name}</strong>
-              <small>{superAdmin ? "Super admin" : "University admin"}</small>
-            </span>
-          </div>
-          <Button className="button-outline admin-logout" onClick={onLogout}>
-            <LogOut size={16} /> <span>Logout</span>
-          </Button>
-        </div>
-      </header>
-
-      <div className="admin-body">
-        {menuOpen && <button type="button" className="admin-nav-scrim" aria-label="Close menu" onClick={() => setMenuOpen(false)} />}
-        <nav className={`admin-nav ${menuOpen ? "is-open" : ""}`} aria-label="Admin sections">
-          {groups.map((group) => (
-            <div className="admin-nav-group" key={group.heading || "top"}>
-              {group.heading && <p className="admin-nav-heading">{group.heading}</p>}
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`admin-nav-item ${section === item.id ? "active" : ""}`}
-                    aria-current={section === item.id ? "page" : undefined}
-                    onClick={() => choose(item.id)}
-                  >
-                    <Icon size={18} /> {item.label}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-          <div className="admin-nav-group">
-            <p className="admin-nav-heading">Coming soon</p>
-            {UNAVAILABLE.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button key={item.label} type="button" className="admin-nav-item" disabled title="Not available yet">
-                  <Icon size={18} /> {item.label}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-
-        <main className="admin-main">
+    <AppShell
+      badge={superAdmin ? "Admin" : "University admin"}
+      userName={name}
+      userRole={superAdmin ? "Super admin" : "University admin"}
+      groups={groups}
+      soon={UNAVAILABLE}
+      active={section}
+      onChoose={choose}
+      onLogout={onLogout}
+    >
           {/* The universities and overview screens show this failure themselves, each with its own retry */}
           {loadError && section !== "masters" && section !== "overview" && (
             <p className="admin-alert" role="alert">
@@ -201,7 +139,7 @@ export function AdminDashboard({ name, accountRole, onLogout }: AdminDashboardPr
           {section === "students" && (
             <>
               {/* The list is /admin/students (SUPER_ADMIN only); a university admin only has the lookup */}
-              {superAdmin && !studentId && <StudentListPanel universities={universities} onOpen={openStudent} />}
+              {superAdmin && !studentId && <StudentListPanel title="Students" text="All registered students. Filters, search and page are kept in the address, so a view can be shared." fetchPage={adminApi.students} source={adminFilterSource} showRegisteredBy onOpen={openStudent} emptyText="No students registered yet." />}
               <StudentsSection initialId={studentId} onLookup={openStudent} onBack={superAdmin ? () => choose("students") : undefined} />
             </>
           )}
@@ -217,6 +155,12 @@ export function AdminDashboard({ name, accountRole, onLogout }: AdminDashboardPr
                   onNavigate={choose}
                   onOpenStudent={openStudent}
                 />}
+              {section === "cafes" &&
+                (cafeId ? (
+                  <CafeStudentsPage cafeId={cafeId} onBack={() => choose("cafes")} onOpenStudent={openStudent} />
+                ) : (
+                  <CafesSection onOpen={openCafe} />
+                ))}
               {section === "consents" && <ConsentsSection />}
               {section === "colleges" && <CollegesSection universities={universities} districts={districts} />}
               {section === "courses" && <CoursesSection />}
@@ -240,9 +184,7 @@ export function AdminDashboard({ name, accountRole, onLogout }: AdminDashboardPr
               {section === "administrators" && <AdministratorsSection />}
             </>
           )}
-        </main>
-      </div>
       <ConfirmHost />
-    </div>
+    </AppShell>
   );
 }

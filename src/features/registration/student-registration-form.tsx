@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BookOpenCheck, Building2, CheckCircle2, CircleAlert, CreditCard, FileCheck2, GraduationCap, LoaderCircle, Pencil, RefreshCw, RotateCcw, Send, ShieldCheck, UserRound, XCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpenCheck, Building2, Camera, CheckCircle2, CircleAlert, CreditCard, FileCheck2, GraduationCap, LoaderCircle, Pencil, RefreshCw, RotateCcw, Send, ShieldCheck, UserRound, XCircle } from "lucide-react";
 import { Form, Formik, useFormikContext } from "formik";
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
@@ -20,12 +20,14 @@ import { Skeleton } from "../../shared/components/skeleton";
 import { toast } from "../../shared/components/toast";
 import { Input, PasswordInput } from "../../shared/components/ui";
 import { ConsentUpload } from "../consent/consent-upload";
+import { PhotoUpload } from "../photo/photo-upload";
 import { EmailOtp } from "./email-otp";
 import { clearDraft, loadDraft, saveDraft, type RegistrationDraft } from "./registration-draft";
 import { RegistrationStepper, type StepInfo } from "./registration-stepper";
 import { useMobileAvailability, MOBILE_PATTERN } from "./use-mobile-availability";
 import { useRegistrationOptions } from "./use-registration-options";
 import "../../styles/registration-flow.css";
+import "../../styles/registration-polish.css";
 
 interface RegistrationValues {
   fullName: string;
@@ -1106,8 +1108,25 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
         const payStep = (
           <>
             {section(
+              <Camera size={16} />,
+              "1 · Photo (optional) / फोटो (वैकल्पिक)",
+              <>
+                <p className="reg-lead">
+                  Add a passport-size photo. It is printed on the acceptance letter and shown to the college when the QR code is scanned.
+                  <small lang="hi">पासपोर्ट साइज़ फोटो जोड़ें। यह स्वीकृति पत्र पर छपेगी और QR स्कैन करने पर कॉलेज को दिखेगी।</small>
+                </p>
+                {session?.registrationId ? (
+                  <PhotoUpload registrationId={session.registrationId} authToken={session.response.token} />
+                ) : (
+                  <p className="registration-status" role="status">
+                    <LoaderCircle className="spin" size={16} /> Loading your registration…
+                  </p>
+                )}
+              </>,
+            )}
+            {section(
               <FileCheck2 size={16} />,
-              "1 · Consent letter / सहमति पत्र",
+              "2 · Consent letter / सहमति पत्र",
               <>
                 <p className="reg-lead">
                   Upload the consent letter signed by your college. Payment opens once it is uploaded.
@@ -1131,7 +1150,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
             )}
             {section(
               <CreditCard size={16} />,
-              "2 · Payment / भुगतान",
+              "3 · Payment / भुगतान",
               <>
                 <PaymentSummary
                   name={values.fullName.trim()}

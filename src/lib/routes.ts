@@ -14,10 +14,14 @@ export const paths = {
   studentHome: "/student",
   studentLetter: "/student/acceptance-letter",
   // Public QR verification page; the QR code printed on every letter points here
-  verifyLetter: (studentId: string) => `/student/acceptance-letter/${encodeURIComponent(studentId)}`,
+  verifyBase: "/student/verify/acceptance-letter",
+  verifyLetter: (code: string) => `/student/verify/acceptance-letter/${encodeURIComponent(code)}`,
   cafe: "/cyber-cafe",
+  cafeSection: (section: string) => `/cyber-cafe/${section}`,
+  cafeStudent: (studentId: string) => `/cyber-cafe/students/${encodeURIComponent(studentId)}`,
   admin: "/admin",
   adminSection: (section: string) => `/admin/${section}`,
+  adminCafe: (cafeId: string) => `/admin/cafes/${encodeURIComponent(cafeId)}`,
   adminStudent: (studentId: string) => `/admin/students/${encodeURIComponent(studentId)}`,
 };
 

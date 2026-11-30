@@ -1,6 +1,6 @@
 /* Shared public/auth navigation and centered desktop layouts. */
 body .auth-page {
-  --auth-header-height: 3.75rem;
+  --auth-header-height: calc(3.75rem + var(--site-strip, 0rem));
   min-height: 100svh;
   display: block;
   padding: var(--auth-header-height) 0 0;
@@ -213,7 +213,7 @@ body .auth-page .public-page-actions {
 /* Phones retain the compact bottom navigation and a single-column card. */
 @media (max-width: 64rem) {
   body .auth-page {
-    --auth-header-height: 4rem;
+    --auth-header-height: calc(4rem + var(--site-strip, 0rem));
     padding-bottom: 5.75rem;
   }
 

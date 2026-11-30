@@ -8,6 +8,8 @@ import {
   type MasterMajorSubject,
 } from "./auth-api";
 import { invalidate } from "./cache";
+export type { AdminStudentRow, StudentFilters, StudentPage } from "./student-page";
+import { fetchStudentPage, query, type StudentFilters, type StudentPage } from "./student-page";
 
 // Admin endpoints (backend /api/admin/**, SUPER_ADMIN only). They use the signed-in admin's
 // token, which is stored by the sign-in screen. Lists here come from /api/admin/master, which
@@ -62,49 +64,6 @@ export type AdminAcademicSession = MasterAcademicSession & { active?: boolean };
 export type AdminMajorSubject = MasterMajorSubject & { active?: boolean };
 
 export const isRecordActive = (item: { isActive?: boolean; active?: boolean }) => item.isActive ?? item.active;
-
-// One row of GET /admin/students (same field names as GET /student/{id})
-export interface AdminStudentRow {
-  studentId?: string;
-  studentName?: string;
-  email?: string;
-  mobileNo?: string;
-  registrationId?: string;
-  registrationStatus?: string;
-  studentRegistrationNumber?: string;
-  registrationNumber?: string;
-  registeredAt?: string;
-  paymentStatus?: string;
-  consentStatus?: string;
-  collegeRollNumber?: string;
-  collegeName?: string;
-  collegeCode?: string;
-  courseName?: string;
-  batchName?: string;
-  academicSession?: string;
-  degree?: string;
-  department?: string;
-  semester?: number;
-}
-
-export interface StudentFilters {
-  status?: string;
-  universityId?: number;
-  collegeId?: number;
-  courseId?: number;
-  batchId?: number;
-  page?: number;
-  size?: number;
-}
-
-export interface StudentPage {
-  rows: AdminStudentRow[];
-  // Total matches when the backend reports it; undefined when only this page is known
-  total?: number;
-  totalPages?: number;
-  // True when the backend returned a plain list (no paging), which is then sliced locally
-  clientPaged: boolean;
-}
 
 // Shape of GET /admin/acceptance-letters
 export interface AdminLetter {
@@ -218,15 +177,6 @@ function write<T>(method: "POST" | "PUT" | "DELETE", path: string, body?: unknow
 
 const get = <T>(path: string) => request<T>(path, undefined, true);
 
-function query(params: Record<string, string | number | undefined>): string {
-  const search = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== "") search.set(key, String(value));
-  });
-  const text = search.toString();
-  return text ? `?${text}` : "";
-}
-
 // list / create / update / delete for one master table
 function master<Item, Create, Update = Create>(type: MasterType) {
   const base = `/admin/master/${type}`;
@@ -261,24 +211,9 @@ export const adminApi = {
   majorSubjects: () => get<AdminMajorSubject[]>("/admin/master/major-subjects"),
   majorSubject: master<AdminMajorSubject, { name?: string; active?: boolean }>("major-subjects"),
 
-  // Filters are all optional; paging is 0-based. Accepts either a Spring page ({ content, totalElements,
-  // totalPages }) or a plain array, so the list keeps working whichever the backend returns.
-  students: async (filters: StudentFilters = {}): Promise<StudentPage> => {
-    const size = filters.size ?? 10;
-    const page = filters.page ?? 0;
-    const raw = await get<unknown>(`/admin/students${query({ ...filters, page, size })}`);
-    if (Array.isArray(raw)) {
-      return { rows: raw as AdminStudentRow[], total: raw.length, totalPages: Math.max(1, Math.ceil(raw.length / size)), clientPaged: true };
-    }
-    const body = (raw ?? {}) as Record<string, unknown>;
-    const list = [body.content, body.items, body.students, body.data].find(Array.isArray) as AdminStudentRow[] | undefined;
-    return {
-      rows: list ?? [],
-      total: typeof body.totalElements === "number" ? body.totalElements : undefined,
-      totalPages: typeof body.totalPages === "number" ? body.totalPages : undefined,
-      clientPaged: false,
-    };
-  },
+  // Filters are all optional and combine (search, status, registeredBy, cyberCafeId, university/college/course/batch);
+  // paging is 0-based. Any page size works (sizes over 200 are read as several requests, see student-page.ts).
+  students: (filters: StudentFilters = {}): Promise<StudentPage> => fetchStudentPage("/admin/students", filters),
 
   letters: (filters: { collegeCode?: string; academicSession?: string }) =>
     get<AdminLetter[]>(`/admin/acceptance-letters${query(filters)}`),

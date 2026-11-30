@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, ExternalLink, FileSearch, LoaderCircle, RotateCcw, X } from "lucide-react";
 import { adminApi } from "../../lib/admin-api";
 import { consentApi, type ConsentStatus, type ConsentSummary } from "../../lib/auth-api";
+import { useUrlState } from "../../lib/use-url-state";
 import { useListView } from "../../lib/use-list-view";
 import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { ErrorState } from "../../shared/components/error-state";
 import { Pagination } from "../../shared/components/pagination";
 import { TableSkeleton } from "../../shared/components/skeleton";
+import { DetailPills } from "../../shared/components/detail-pills";
 import { toast } from "../../shared/components/toast";
 import { describeError, EmptyState, Panel, SearchInput, StatusBadge } from "./admin-ui";
 import "../../styles/admin-consent-review.css";
@@ -26,7 +28,10 @@ const formatDateTime = (value?: string) => (value ? new Date(value).toLocaleStri
 // SUPER_ADMIN: consent letters uploaded by students (or their cyber cafe), with approve / reject.
 // Only registrations with an uploaded file are listed by the backend.
 export function ConsentsSection() {
-  const [status, setStatus] = useState<"" | ConsentStatus>("PENDING");
+  // ?status= in the URL; "ALL" is every status, the plain URL is the pending list
+  const [{ status: urlStatus }, setUrlFilters] = useUrlState({ status: "PENDING" });
+  const status = (urlStatus === "ALL" ? "" : urlStatus) as "" | ConsentStatus;
+  const setStatus = (value: "" | ConsentStatus) => setUrlFilters({ status: value || "ALL" });
   const [items, setItems] = useState<ConsentSummary[] | null>(null);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -99,7 +104,7 @@ export function ConsentsSection() {
       {error ? (
         <ErrorState title="Couldn't load consent letters" message={error} onRetry={reload} />
       ) : items === null ? (
-        <TableSkeleton headers={["Student", "College / Batch", "Registration", "Consent", "Reviewed", "Actions"]} rows={6} rowHeight={72} label="Loading consent letters" />
+        <TableSkeleton headers={["Student name", "Email", "Mobile", "College", "Batch", "Registration", "Consent", "Rejection reason", "Reviewed", "Actions"]} rows={6} rowHeight={48} label="Loading consent letters" />
       ) : items.length === 0 ? (
         <EmptyState text="No consent letters in this list." />
       ) : view.rows && view.matches === 0 ? (
@@ -110,10 +115,14 @@ export function ConsentsSection() {
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>Student</th>
-                  <th>College / Batch</th>
+                  <th>Student name</th>
+                  <th>Email</th>
+                  <th>Mobile</th>
+                  <th>College</th>
+                  <th>Batch</th>
                   <th>Registration</th>
                   <th>Consent</th>
+                  <th>Rejection reason</th>
                   <th>Reviewed</th>
                   <th>Actions</th>
                 </tr>
@@ -149,19 +158,14 @@ function ConsentRow({ item, college, batch, onReview }: ConsentRowProps) {
   const rejected = item.consentStatus === "REJECTED";
   return (
     <tr>
-      <td>
-        {item.studentName ?? "—"}
-        <small className="admin-subtext">{[item.email, item.mobileNo].filter(Boolean).join(" · ")}</small>
-      </td>
-      <td>
-        {college ?? "—"}
-        <small className="admin-subtext">{batch ?? ""}</small>
-      </td>
+      <td><strong>{item.studentName ?? "—"}</strong></td>
+      <td>{item.email ?? "—"}</td>
+      <td className="admin-nowrap">{item.mobileNo ?? "—"}</td>
+      <td>{college ?? "—"}</td>
+      <td>{batch ?? "—"}</td>
       <td>{item.registrationStatus ?? "—"}</td>
-      <td>
-        <StatusBadge status={item.consentStatus} />
-        {item.rejectionReason && <small className="admin-subtext">{item.rejectionReason}</small>}
-      </td>
+      <td><StatusBadge status={item.consentStatus} /></td>
+      <td>{item.rejectionReason ?? "—"}</td>
       <td>{formatDateTime(item.reviewedAt)}</td>
       <td>
         {/* One button: "Review" opens the Review page; a rejected letter is opened again with "Reverify" */}
@@ -298,16 +302,7 @@ function ConsentReview({ item, college, batch, onBack, onReviewed }: ConsentRevi
                 <b>Earlier rejection:</b> {item.rejectionReason}
               </p>
             )}
-            <dl>
-              {details
-                .filter(([, value]) => value)
-                .map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ))}
-            </dl>
+            <DetailPills columns={1} items={details.filter(([, value]) => value).map(([label, value]) => ({ label, value }))} />
           </div>
 
           <div className="admin-review-card admin-review-decision">

@@ -1,7 +1,8 @@
-import { Building2, Check, ChevronDown, GraduationCap, Home, LogIn, type LucideIcon, Mail, Moon, ShieldCheck, Sparkles, Sun, UserPlus } from "lucide-react";
+import { Building2, Check, ChevronDown, GraduationCap, Home, LogIn, type LucideIcon, Mail, MapPin, Moon, Phone, ShieldCheck, Sparkles, Sun, UserPlus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { paths } from "../../lib/routes";
 import { preload } from "../../lib/screens";
+import { BrandLogo } from "../../shared/components/brand-logo";
 import { Popover } from "../../shared/components/popover";
 import type { Theme } from "../../types";
 import "../../styles/site-nav.css";
@@ -42,6 +43,23 @@ export function SiteNav({ role, page, action = null, theme, setTheme }: SiteNavP
   return (
     <>
       <header className="site-nav">
+        {/* Contact details above the navigation */}
+        <div className="site-strip">
+          <div className="site-strip-inner">
+            {/* Email and phone on the left, the address on the right */}
+            <div className="site-strip-group">
+              <a href="mailto:ficusglobal18@gmail.com">
+                <Mail size={14} /> ficusglobal18@gmail.com
+              </a>
+              <a href="tel:+917654441009">
+                <Phone size={14} /> 7654441009
+              </a>
+            </div>
+            <span className="site-strip-address">
+              <MapPin size={14} /> C-6, Central, Ashoka, Argora, Ranchi, Jharkhand
+            </span>
+          </div>
+        </div>
         <div className="site-nav-inner">
           <a
             className="site-brand"
@@ -52,10 +70,7 @@ export function SiteNav({ role, page, action = null, theme, setTheme }: SiteNavP
             }}
             aria-label="Ficus Global home"
           >
-            <span className="brand-mark">
-              <GraduationCap size={20} />
-            </span>
-            <span className="site-brand-name">Ficus Global</span>
+            <BrandLogo tagline />
           </a>
 
           <nav className="site-links" aria-label="Public pages">

@@ -122,8 +122,10 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
 - If `/student/me` fails, the page falls back to the registration snapshot (when available).
 
 ### QR verification
-- QR encodes `${origin}/student/acceptance-letter/<studentId>` (`studentId` = `StudentDetails.id`, falling back to `userId`).
-- Page calls `GET {API_BASE_URL}/student/{studentId}` (sends a bearer token only if one is in localStorage).
+- The page shows TRUE/FALSE and the student's card: enrollment no. (`internshipRegistrationNumber`), department name, photo placeholder (no photo API), university, college, roll no., reg. no., name, father's name, internship domain, major subject, duration. Every detail is one pill (`shared/components/detail-pills.tsx`).
+- QR encodes `${origin}/student/verify/acceptance-letter/<studentId>` (the old `/student/acceptance-letter/<studentId>` redirects there; without an id the page asks for one) (`studentId` = `StudentDetails.id`, falling back to `userId`).
+- Page calls the public `GET /public/acceptance-letters/verify/{studentId}` (no login; unknown id → 404 "This QR code is not valid" → FALSE). Fields are read tolerantly in `toCard()` (acceptance-letter-verification.tsx) — confirm the real response names. (Old behaviour below used `/student/{id}`.)
+- Legacy: `GET {API_BASE_URL}/student/{studentId}`.
   2xx with a student record (or `verified: true`) → **TRUE**; 400/404 ("Student not found") → **FALSE**;
   401/403/network/5xx → "Verification unavailable" (never FALSE, a genuine letter must not look fake).
 - Real response shape (both `/student/me` and `/student/{id}`): `studentId, studentName, studentRegistrationNumber, email, mobileNo,
@@ -170,3 +172,20 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
 - Formik for forms, lucide-react icons, bilingual (English / Hindi) copy on student-facing screens.
 - `toast.success/error` from `shared/components/toast.tsx` for feedback; there is no `toast.info`.
 - `qrcode.react` v4 has only named exports (`QRCodeCanvas`, `QRCodeSVG`) — no default import.
+
+## Cyber cafe workspace, admin cyber cafes, pills, page sizes, URL state
+- Source of truth for endpoints: "Internship Portal API — Frontend Integration Guide" (Downloads). Cafe: `GET /cyber-cafe/summary`, `GET /cyber-cafe/students`;
+  admin: `GET /admin/cyber-cafes[/summary|/{id}]`, `GET /admin/students?cyberCafeId=…&search=&status=ENROLLED|REGISTERED|CANCELLED&registeredBy=&…`.
+  Student list size is 1–200 on the server; page size 500 is read as 5 requests of 100 (`fetchStudentPage`, `lib/student-page.ts`).
+- QR verification is by **verification code**, not student id: `GET /public/acceptance-letters/verify/{code}` (200 `valid` true/false, 404 unknown). The QR on the letter is drawn from the letter's `verificationUrl` (backend sets it).
+  Pages: `/student/verify/acceptance-letter/:code` and `/verify-letter/:code`.
+- **List state lives in the URL** (`lib/use-url-state.ts`: `useUrlState`, `useUrlSearch`, `useUrlPaging`; `useListView` uses them). Every list/table: filters as `?status=&college=…`, search `?q=`, `?page=` (1-based), `?size=`; a second table on a page uses a prefix (`batches.q`). Use these hooks for any new list.
+- `features/admin/student-list-panel.tsx` is the one student list (admin all students, admin cafe students, cafe's own students); `shared/components/app-shell.tsx` the shared signed-in layout; `Panel fill` makes a card as tall as the window with the table scrolling inside.
+- Cafe routes: `/cyber-cafe/students[/:studentId]`, `/cyber-cafe/internship-registration`. Admin: `/admin/cafes[/:cafeId]`.
+- Student details are one field per pill (`DetailPills`); tables have one detail per column. `PAGE_SIZES` = 10, 50, 100, 200, 500 (default 10); every table row is exactly 60px (`app-shell.css`, long values are cut with an ellipsis).
+- Login pages link to their sign-up (student ↔ register, cafe ↔ cafe register).
+- **Photo** (optional, API guide "Student photo"): `features/photo/photo-upload.tsx` (registration step 5 "1 · Photo", and the letter page card) resizes in the browser (`lib/photo.ts`: JPG/PNG, ≥100×100, ≤500 KB) then `POST /student/registrations/{id}/photo`. The image needs the token, so it is loaded as a blob (`lib/use-photo-url.ts`, `shared/components/student-photo.tsx`). Shown on the letter (top right, 3×3.5 cm), student home, admin student profile, student tables (Photo column) and the public verify page (`photoUrl` is public there).
+- Public pages have a contact strip (email, phones, address) above the fixed header (`.site-strip` in `site-nav.tsx`; `--site-strip` is part of `--auth-header-height`).
+- Sign-in screens (student / cafe / admin) use `features/auth/login-hero.tsx` + `styles/login-screen.css` (classes `login-screen`, `login-hero`, `signin-panel`; the old `.auth-page` rules are not used there). Contact strip: email + phone left, address right.
+- Logo: `shared/components/brand-logo.tsx` (globe + wordmark like the letter) is used in the site header, admin/cafe shell, student home, letter page and verify page. Student home (`features/student/student-home.tsx`) has a hero with the profile picture (`profile-photo.tsx`, same photo as the letter), progress steps and quick-action cards.
+- Registration card (`styles/registration-polish.css`): two-pane on ≥1100px (gradient step rail on the left, form on the right), roomier fields; below that the old horizontal stepper.

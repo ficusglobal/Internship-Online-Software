@@ -59,6 +59,8 @@ function CertificateRow({ label, value, children }: { label: string; value?: str
 interface AcceptanceLetterDocumentProps {
   details: LetterDetails;
   studentId: string;
+  // The student's photo as an image address (loaded by the page, which has the token); the box stays empty without one
+  photoSrc?: string;
   // The acceptance letter is shown after registration; the completion certificate only in the student's
   // certificate section once the internship is over
   page?: "letter" | "certificate";
@@ -67,7 +69,7 @@ interface AcceptanceLetterDocumentProps {
 // The letter and the completion certificate, each a fixed A4 canvas (794x1123px, 96dpi), so the
 // PDF export matches the preview. The preview is scaled down to fit narrow screens.
 export const AcceptanceLetterDocument = memo(forwardRef<HTMLDivElement, AcceptanceLetterDocumentProps>(
-  function AcceptanceLetterDocument({ details, studentId, page = "letter" }, ref) {
+  function AcceptanceLetterDocument({ details, studentId, photoSrc, page = "letter" }, ref) {
     const frame = useRef<HTMLDivElement>(null);
     const [scale, setScale] = useState(1);
 
@@ -108,6 +110,11 @@ export const AcceptanceLetterDocument = memo(forwardRef<HTMLDivElement, Acceptan
                 <span><b>Date:</b> <span className="fg-fill">{formatLetterDate(issueDate)}</span></span>
               </div>
 
+              {/* 3 x 3.5 cm photo box, top right (the box is printed even when there is no photo yet) */}
+              <div className="fg-letter-photo" aria-label="Student photo">
+                {photoSrc && <img src={photoSrc} alt="" crossOrigin="anonymous" />}
+              </div>
+
               <p className="fg-letter-to">To</p>
               <dl className="fg-letter-recipient">
                 <dd className="fg-fill">{details.fullName?.toUpperCase()}</dd><dt>(Student Name)</dt>
@@ -133,9 +140,9 @@ export const AcceptanceLetterDocument = memo(forwardRef<HTMLDivElement, Acceptan
                   <p>Supervisor/Head IPO</p>
                   <p>(Signature and seal)</p>
                 </div>
-                {studentId && (
+                {verificationUrl(details) && (
                   <div className="fg-letter-qr">
-                    <QRCodeCanvas value={verificationUrl(studentId)} size={104} level="M" marginSize={1} />
+                    <QRCodeCanvas value={verificationUrl(details)} size={104} level="M" marginSize={1} />
                     <small>Scan to verify</small>
                   </div>
                 )}

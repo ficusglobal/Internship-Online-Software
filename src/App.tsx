@@ -36,9 +36,20 @@ function RequireRole({ session, role, children }: { session: StoredSession | nul
   return <>{children}</>;
 }
 
-function Verification() {
-  const { studentId = "" } = useParams();
-  return <AcceptanceLetterVerification studentId={studentId} />;
+function Verification({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme) => void }) {
+  const { code = "" } = useParams();
+  return <AcceptanceLetterVerification code={code} theme={theme} setTheme={setTheme} />;
+}
+
+
+function Cafe({ session, name, onLogout }: { session: StoredSession | null; name: string; onLogout: () => void }) {
+  const { section, studentId } = useParams();
+  const navigate = useNavigate();
+  return (
+    <RequireRole session={session} role="cyber-cafe">
+      <CyberCafeWorkspace name={name} section={section ?? ""} studentId={studentId} onNavigate={(path) => navigate(path)} onLogout={onLogout} />
+    </RequireRole>
+  );
 }
 
 function AppRoutes() {
@@ -100,8 +111,11 @@ function AppRoutes() {
         <Route path={paths.cafeLogin} element={signIn("cafe-login")} />
         <Route path={paths.cafeRegister} element={signIn("cafe-register")} />
 
-        {/* Public QR verification: /student/acceptance-letter/:studentId */}
-        <Route path={`${paths.studentLetter}/:studentId`} element={<Verification />} />
+        {/* Public QR verification by the code the backend prints in the QR: /student/verify/acceptance-letter/:code,
+            and /verify-letter/:code, the address the backend's verificationUrl uses */}
+        <Route path={paths.verifyBase} element={<Verification theme={theme} setTheme={setTheme} />} />
+        <Route path={`${paths.verifyBase}/:code`} element={<Verification theme={theme} setTheme={setTheme} />} />
+        <Route path="/verify-letter/:code" element={<Verification theme={theme} setTheme={setTheme} />} />
 
         <Route
           path={paths.studentHome}
@@ -124,14 +138,8 @@ function AppRoutes() {
             </RequireRole>
           }
         />
-        <Route
-          path={paths.cafe}
-          element={
-            <RequireRole session={session} role="cyber-cafe">
-              <CyberCafeWorkspace onLogout={logout} />
-            </RequireRole>
-          }
-        />
+        <Route path={paths.cafe} element={<Navigate to={paths.cafeSection("students")} replace />} />
+        <Route path={`${paths.cafe}/:section/:studentId?`} element={<Cafe session={session} name={name || "Cyber cafe"} onLogout={logout} />} />
         <Route
           path={`${paths.admin}/:section?/:studentId?`}
           element={

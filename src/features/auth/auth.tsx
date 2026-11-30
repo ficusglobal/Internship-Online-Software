@@ -23,6 +23,8 @@ import { paths } from "../../lib/routes";
 import { preload, screens } from "../../lib/screens";
 import { RegistrationSkeleton } from "../registration/registration-skeleton";
 import { SiteNav } from "./site-nav";
+import { LoginHero } from "./login-hero";
+import "../../styles/login-screen.css";
 import "../../styles/auth-layout.css";
 import "../../styles/auth-role.css";
 import "../../styles/auth-mobile-fix.css";
@@ -126,6 +128,8 @@ interface CredentialsFormProps {
   role: UserRole;
   onSubmit: (values: CredentialsValues) => void;
   onLogin?: () => void;
+  // The sign-up page of this role (students and cyber cafes), offered under the sign-in form
+  onRegister?: () => void;
   onCyberCafeRegister?: () => void;
   onForgotPassword?: () => void;
 }
@@ -145,6 +149,7 @@ function CredentialsForm({
   role,
   onSubmit,
   onLogin,
+  onRegister,
   onCyberCafeRegister,
   onForgotPassword,
 }: CredentialsFormProps) {
@@ -321,6 +326,19 @@ function CredentialsForm({
             >
               Already registered? Sign in instead.
             </button>
+          )}
+          {!registration && onRegister && (
+            <p className="auth-switch-line">
+              {role === "student" ? (
+                <>
+                  New student? / नए विद्यार्थी? <button type="button" onClick={onRegister}>Create an account / पंजीकरण करें</button>
+                </>
+              ) : (
+                <>
+                  New cyber cafe? <button type="button" onClick={onRegister}>Register your cyber cafe</button>
+                </>
+              )}
+            </p>
           )}
           {role === "student" && onCyberCafeRegister && (
             <button
@@ -503,52 +521,10 @@ export function SignIn({ view, onAuthenticated, theme, setTheme }: SignInProps) 
           "अपने इंटर्नशिप अकाउंट के ईमेल और पासवर्ड से साइन इन करें।",
         ];
   return (
-    <main className={`auth-page auth-${role}`}>
+    <main className={`login-screen auth-${role}`}>
       {navigation}
-      <section className="auth-showcase">
-        <div className="auth-brand">
-          <span className="brand-mark">
-            <GraduationCap size={20} />
-          </span>
-          Ficus Global
-        </div>
-        <div className="auth-promise">
-          <span className="auth-kicker">
-            <Sparkles size={14} />
-            {registering
-              ? "Start your internship"
-              : role === "student"
-                ? "Your internship journey"
-                : "Programme administration"}
-          </span>
-          <h1>
-            {registering
-              ? "Take the first step towards your internship."
-              : role === "student"
-                ? "Your internship, all in one place."
-                : "Run every university programme with confidence."}
-          </h1>
-          <BilingualText
-            className="auth-bilingual-copy"
-            english="Easily view your attendance, payment and certificate updates."
-            hindi="अपनी उपस्थिति, भुगतान और प्रमाणपत्र की जानकारी आसानी से देखें।"
-          />
-          <div className="auth-benefits">
-            {[
-              "Track your internship progress",
-              "Check attendance and payments",
-              "Get reports and certificates",
-            ].map((benefit) => (
-              <span key={benefit}>
-                <Check size={15} />
-                {benefit}
-              </span>
-            ))}
-          </div>
-        </div>
-        <small>© 2026 Ficus Global. Built for learning teams.</small>
-      </section>
-      <section className="auth-shell">
+      <LoginHero role={role} registering={isRegistration} />
+      <section className="signin-panel">
         <div className="auth-card">
           <div className="auth-card-heading">
             <span className="auth-eyebrow">
@@ -668,6 +644,7 @@ export function SignIn({ view, onAuthenticated, theme, setTheme }: SignInProps) 
                   role={role}
                   registration={isRegistration}
                   onLogin={role === "cyber-cafe" ? showCyberCafeLogin : showLogin}
+                  onRegister={role === "student" ? showRegister : role === "cyber-cafe" ? showCyberCafeRegister : undefined}
                   onCyberCafeRegister={showCyberCafeRegister}
                   onForgotPassword={role === "student" ? () => navigate(paths.forgotPassword) : undefined}
                   onSubmit={submitCredentials}

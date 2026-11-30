@@ -43,6 +43,9 @@ export function SkeletonRegion({ label = "Loading", className, children }: { lab
   );
 }
 
+// Every table row is this tall (see app-shell.css), so the placeholder matches the loaded table exactly
+export const TABLE_ROW_HEIGHT = 60;
+
 interface TableSkeletonProps {
   // The real column headings, so the header row looks and measures the same as the loaded table
   headers: string[];
@@ -57,7 +60,7 @@ interface TableSkeletonProps {
 }
 
 // A table-shaped placeholder: same card, header and row heights as the loaded table, so the page does not jump
-export function TableSkeleton({ headers, rows = 8, rowHeight = 76, toolbar = false, pager = true, label = "Loading" }: TableSkeletonProps) {
+export function TableSkeleton({ headers, rows = 8, rowHeight: _ignored, toolbar = false, pager = true, label = "Loading" }: TableSkeletonProps) {
   return (
     <SkeletonRegion label={label} className="skeleton-table-region">
       {toolbar && <Skeleton height={40} radius={10} className="skeleton-toolbar" />}
@@ -72,7 +75,7 @@ export function TableSkeleton({ headers, rows = 8, rowHeight = 76, toolbar = fal
           </thead>
           <tbody>
             {Array.from({ length: rows }, (_, row) => (
-              <tr key={row} style={{ height: rowHeight }}>
+              <tr key={row} style={{ height: TABLE_ROW_HEIGHT }}>
                 {headers.map((header, column) => (
                   <td key={header}>
                     {/* Vary the widths a little so the placeholder reads as data, not a grid */}

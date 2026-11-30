@@ -1,14 +1,19 @@
 /* Site navigation (features/auth/site-nav.tsx): brand, public pages, role menu, theme, Student login / registration. */
 
+/* The contact strip above the header; the page offset below the fixed header includes it */
+:root {
+  --site-strip: 2.25rem;
+}
+
 body .auth-page {
-  --auth-header-height: 4rem;
+  --auth-header-height: calc(4rem + var(--site-strip));
 }
 
 .site-nav {
   position: fixed;
   inset: 0 0 auto;
   z-index: 100;
-  height: 4rem;
+  height: calc(4rem + var(--site-strip));
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter: saturate(170%) blur(14px);
@@ -20,7 +25,7 @@ body .auth-page {
   align-items: center;
   gap: 16px;
   width: min(76rem, 100%);
-  height: 100%;
+  height: 4rem;
   margin: 0 auto;
   padding: 0 24px;
   box-sizing: border-box;
@@ -353,5 +358,128 @@ body .auth-page {
 
   .site-button {
     padding: 0 12px;
+  }
+}
+
+/* ---------------------------------------------------------------- contact strip */
+
+.site-strip {
+  height: var(--site-strip);
+  background: var(--purple);
+  color: #fff;
+  font-size: 0.8rem;
+}
+
+.site-strip-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  width: min(76rem, 100%);
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 24px;
+  box-sizing: border-box;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+.site-strip-inner::-webkit-scrollbar {
+  display: none;
+}
+
+.site-strip a,
+.site-strip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: inherit;
+  text-decoration: none;
+}
+
+.site-strip a:hover {
+  text-decoration: underline;
+}
+
+.site-strip svg {
+  flex: none;
+  opacity: 0.9;
+}
+
+[data-theme="dark"] .site-strip {
+  background: color-mix(in srgb, var(--purple) 55%, #11131c);
+}
+
+@media (max-width: 640px) {
+  :root {
+    --site-strip: 2rem;
+  }
+  .site-strip {
+    font-size: 0.72rem;
+  }
+  .site-strip-inner {
+    padding: 0 14px;
+    gap: 6px 16px;
+  }
+}
+
+.site-strip-group {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px 24px;
+}
+
+.site-strip-address {
+  margin-left: auto;
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .site-strip-inner {
+    gap: 16px;
+  }
+}
+
+/* ---------------------------------------------------------------- narrow screens: keep every control on screen */
+
+@media (max-width: 1100px) {
+  .site-brand .brand-logo-text small {
+    display: none;
+  }
+  .site-nav-inner {
+    gap: 10px;
+    padding: 0 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .site-brand .brand-logo {
+    --globe: 32px;
+    gap: 8px;
+  }
+  .site-brand .brand-logo-text b {
+    font-size: 1.05rem;
+  }
+  .site-actions {
+    gap: 6px;
+    min-width: 0;
+  }
+  .site-nav-inner {
+    gap: 6px;
+    padding: 0 10px;
+  }
+}
+
+/* Very narrow phones: the role menu moves out of the bar (the tab bar and sign-in links remain) */
+@media (max-width: 420px) {
+  .site-role,
+  .site-divider {
+    display: none;
+  }
+  .site-brand .brand-logo-text b {
+    font-size: 0.98rem;
   }
 }

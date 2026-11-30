@@ -1,0 +1,306 @@
+/* Student registration, second pass: a two-pane card on wide screens (steps on the left, the form on the right),
+   roomier fields, clearer sections and a stronger primary button. Loads after registration-flow.css. */
+
+/* ------------------------------------------------------------------ the rail's extras are only for wide screens */
+
+.reg-rail-extra,
+.reg-step-title-text {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ fields (all screen sizes) */
+
+.reg-card .reg-field > label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.reg-card input:where(:not([type="checkbox"]):not([type="radio"]):not([type="file"])),
+.reg-card .dropdown-trigger {
+  min-height: 3rem;
+  border-width: 1.5px;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+
+.reg-card input:where(:not([type="checkbox"]):not([type="radio"]):not([type="file"])):focus,
+.reg-card .dropdown-selector.is-open .dropdown-trigger {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--purple) 16%, transparent);
+}
+
+.reg-card .reg-prefix {
+  border-radius: 12px 0 0 12px;
+  font-weight: 700;
+}
+
+/* Sections: a clear heading with an icon tile, a soft surface */
+.reg-card .reg-section {
+  padding: 18px 18px 20px;
+  border-radius: 16px;
+  border-color: color-mix(in srgb, var(--purple) 12%, var(--border));
+  background: color-mix(in srgb, var(--purple) 2.5%, var(--surface));
+}
+
+.reg-card .reg-section-title {
+  font-size: 0.95rem;
+  letter-spacing: -0.005em;
+}
+
+.reg-card .reg-section-title > span {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--purple), color-mix(in srgb, var(--purple) 55%, #38bdf8));
+  color: #fff;
+  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--purple) 70%, transparent);
+}
+
+.reg-card .reg-step-head {
+  margin-bottom: 16px;
+}
+
+.reg-card .reg-step-title {
+  font-size: 1.3rem;
+  letter-spacing: -0.02em;
+}
+
+/* Buttons */
+.reg-card .reg-next {
+  min-height: 3rem;
+  padding-inline: 1.5rem;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #6a4df0, #4f35c9);
+  box-shadow: 0 12px 24px -12px rgba(79, 53, 201, 0.75);
+  transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
+}
+
+.reg-card .reg-next:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.reg-card .reg-back {
+  min-height: 3rem;
+  border-radius: 12px;
+}
+
+.reg-card .reg-foot {
+  background: color-mix(in srgb, var(--soft) 55%, var(--surface));
+}
+
+/* ------------------------------------------------------------------ wide screens: steps on the left */
+
+@media (min-width: 1100px) {
+  .reg-page .reg-card,
+  .reg-stage .reg-card {
+    display: grid;
+    grid-template-columns: 17.5rem minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "rail head"
+      "rail body"
+      "rail foot";
+    max-width: 62rem;
+    border-radius: 24px;
+    box-shadow: 0 30px 70px -30px rgba(60, 40, 160, 0.45), 0 8px 24px -12px rgba(60, 40, 160, 0.18);
+  }
+
+  .reg-card > .reg-head {
+    grid-area: head;
+  }
+
+  .reg-card > .reg-body {
+    grid-area: body;
+    padding: 22px 28px 26px;
+  }
+
+  .reg-card > .reg-foot {
+    grid-area: foot;
+  }
+
+  /* The rail */
+  .reg-card > .reg-stepper {
+    grid-area: rail;
+    /* the global `nav` rule adds a top margin */
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 28px 22px 22px;
+    border: 0;
+    color: #fff;
+    background:
+      radial-gradient(22rem 16rem at 0% 0%, #7c5cff 0%, transparent 65%),
+      radial-gradient(18rem 14rem at 100% 100%, #2563eb 0%, transparent 70%),
+      linear-gradient(160deg, #2b1b6b 0%, #4a2fb8 60%, #5b3fe0 100%);
+  }
+
+  .reg-card > .reg-stepper .reg-stepper-summary {
+    display: block;
+    margin: 0 0 14px;
+  }
+
+  .reg-card > .reg-stepper .reg-stepper-summary b {
+    display: block;
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 0.74rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .reg-card > .reg-stepper .reg-stepper-summary span {
+    display: block;
+    margin-top: 4px;
+    color: #fff;
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    white-space: normal;
+  }
+
+  .reg-card > .reg-stepper .reg-stepper-track {
+    display: block;
+    height: 6px;
+    margin-bottom: 26px;
+    overflow: hidden;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  .reg-card > .reg-stepper .reg-stepper-track span {
+    display: block;
+    height: 100%;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #fde68a, #fbcfe8);
+    transition: width 0.4s ease;
+  }
+
+  .reg-card > .reg-stepper .reg-stepper-list {
+    display: grid;
+    gap: 6px;
+  }
+
+  .reg-card > .reg-stepper .reg-step {
+    flex: none;
+    text-align: left;
+  }
+
+  /* The vertical line between the dots */
+  .reg-card > .reg-stepper .reg-step:not(:first-child)::before {
+    top: -16px;
+    right: auto;
+    left: 25px;
+    width: 2px;
+    height: 16px;
+    background: rgba(255, 255, 255, 0.25);
+  }
+
+  .reg-card > .reg-stepper .reg-step.is-done::before,
+  .reg-card > .reg-stepper .reg-step.is-active::before {
+    background: #fde68a;
+  }
+
+  .reg-card > .reg-stepper .reg-step-button {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    justify-items: start;
+    align-items: center;
+    column-gap: 14px;
+    row-gap: 0;
+    padding: 9px 10px;
+    border-radius: 14px;
+    text-align: left;
+    transition: background 0.2s;
+  }
+
+  .reg-card > .reg-stepper .reg-step.is-active .reg-step-button {
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .reg-card > .reg-stepper button.reg-step-button:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .reg-card > .reg-stepper .reg-step-dot {
+    grid-row: 1 / span 2;
+    width: 34px;
+    height: 34px;
+    border-color: rgba(255, 255, 255, 0.4);
+    background: transparent;
+    color: #fff;
+  }
+
+  .reg-card > .reg-stepper .reg-step.is-done .reg-step-dot {
+    border-color: #fde68a;
+    background: #fde68a;
+    color: #4a2fb8;
+  }
+
+  .reg-card > .reg-stepper .reg-step.is-active .reg-step-dot {
+    border-color: #fff;
+    background: #fff;
+    color: #4a2fb8;
+    box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.2);
+  }
+
+  .reg-card > .reg-stepper .reg-step-label {
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 0.92rem;
+    font-weight: 700;
+  }
+
+  .reg-card > .reg-stepper .reg-step.is-active .reg-step-label,
+  .reg-card > .reg-stepper .reg-step.is-done .reg-step-label {
+    color: #fff;
+  }
+
+  .reg-card > .reg-stepper .reg-step-title-text {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 0.76rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .reg-card > .reg-stepper .reg-rail-extra {
+    display: grid;
+    gap: 10px;
+    margin-top: auto;
+    padding-top: 20px;
+  }
+
+  .reg-rail-percent {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 0.85rem;
+  }
+
+  .reg-rail-percent b {
+    color: #fff;
+    font-size: 1.6rem;
+    letter-spacing: -0.02em;
+  }
+
+  .reg-rail-help {
+    margin: 0;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 0.76rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .reg-rail-help a {
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .reg-card > .reg-head {
+    padding: 18px 28px;
+  }
+}

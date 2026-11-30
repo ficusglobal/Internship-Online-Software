@@ -151,3 +151,331 @@
     font-size: 1.35rem;
   }
 }
+
+/* ------------------------------------------------------------------ redesigned student home */
+
+.student-home {
+  background:
+    radial-gradient(48rem 24rem at 100% -4%, color-mix(in srgb, var(--purple) 14%, transparent), transparent 70%),
+    radial-gradient(40rem 22rem at -6% 18%, color-mix(in srgb, #38bdf8 10%, transparent), transparent 70%),
+    var(--bg);
+}
+
+.student-home-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+
+.home-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 28px;
+  overflow: hidden;
+  border-radius: 24px;
+  color: #fff;
+  background:
+    radial-gradient(40rem 20rem at 0% 0%, #7c5cff 0%, transparent 60%),
+    linear-gradient(135deg, #2b1b6b 0%, #4a2fb8 55%, #2563eb 100%);
+  box-shadow: 0 30px 60px -30px rgba(60, 40, 160, 0.6);
+}
+
+.home-hero-orbs i {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(36px);
+  opacity: 0.5;
+}
+
+.home-hero-orbs i:nth-child(1) {
+  top: -5rem;
+  right: -3rem;
+  width: 16rem;
+  height: 16rem;
+  background: #a78bfa;
+}
+
+.home-hero-orbs i:nth-child(2) {
+  bottom: -6rem;
+  right: 25%;
+  width: 14rem;
+  height: 14rem;
+  background: #38bdf8;
+}
+
+.home-hero > * {
+  position: relative;
+}
+
+.home-hero-text {
+  min-width: 0;
+}
+
+.home-hero-hello {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.home-hero h1 {
+  margin: 4px 0 0;
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.home-hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.student-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.student-chip.is-ok {
+  background: #16a34a;
+  border-color: #16a34a;
+}
+
+.student-chip.is-warn {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #1f1300;
+}
+
+.student-chip.is-bad {
+  background: #dc2626;
+  border-color: #dc2626;
+}
+
+.home-hero-meta {
+  margin: 12px 0 0;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+/* Profile picture with its camera button */
+.profile-photo {
+  position: relative;
+  flex: none;
+}
+
+.profile-photo .student-photo {
+  border: 4px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.45);
+}
+
+.profile-photo-button {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--purple);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+}
+
+.profile-photo-button:hover:not(:disabled) {
+  transform: scale(1.1);
+}
+
+.profile-photo-button:disabled {
+  background: #6b7285;
+  cursor: not-allowed;
+}
+
+/* Progress */
+.student-journey {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 16px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.student-journey li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.student-journey li + li::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  right: 50%;
+  width: 100%;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--border);
+  z-index: 0;
+}
+
+.student-journey li.is-done + li::before {
+  background: #16a34a;
+}
+
+.student-journey-dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.student-journey li.is-done {
+  color: var(--text);
+}
+
+.student-journey li.is-done .student-journey-dot {
+  border-color: #16a34a;
+  background: #16a34a;
+  color: #fff;
+}
+
+.student-journey li.is-current {
+  color: var(--purple);
+}
+
+.student-journey li.is-current .student-journey-dot {
+  border-color: var(--purple);
+  color: var(--purple);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--purple) 18%, transparent);
+}
+
+.student-journey-label small {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.student-home-heading {
+  margin: 8px 0 -6px;
+  font-size: 1.05rem;
+}
+
+/* Action cards */
+.student-home-card {
+  --tone: #6a4df0;
+  --tone-soft: color-mix(in srgb, var(--tone) 12%, var(--surface));
+  min-height: 170px;
+  border-radius: 18px;
+  overflow: hidden;
+  transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s;
+}
+
+.student-home-card.tone-1 {
+  --tone: #d97706;
+}
+
+.student-home-card.tone-2 {
+  --tone: #0891b2;
+}
+
+.student-home-card.tone-3 {
+  --tone: #16a34a;
+}
+
+.student-home-card::after {
+  content: "";
+  position: absolute;
+  top: -2.5rem;
+  right: -2.5rem;
+  width: 8rem;
+  height: 8rem;
+  border-radius: 50%;
+  background: var(--tone-soft);
+}
+
+.student-home-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.student-home-card:not(:disabled):hover {
+  transform: translateY(-4px);
+  border-color: var(--tone);
+  box-shadow: 0 20px 36px -20px color-mix(in srgb, var(--tone) 70%, transparent);
+}
+
+.student-home-card-icon {
+  background: var(--tone);
+  color: #fff;
+  box-shadow: 0 8px 16px -6px color-mix(in srgb, var(--tone) 70%, transparent);
+}
+
+.student-home-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  color: var(--tone);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.student-profile {
+  border-radius: 18px;
+}
+
+@media (max-width: 600px) {
+  .home-hero {
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 18px;
+    text-align: center;
+  }
+  .home-hero-chips {
+    justify-content: center;
+  }
+  .student-journey {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 18px;
+  }
+  .student-journey li:nth-child(odd)::before {
+    display: none;
+  }
+}

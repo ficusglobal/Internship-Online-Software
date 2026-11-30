@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { DropdownSelector } from "./dropdown-selector";
 import "../../styles/pagination.css";
 
-export const PAGE_SIZES = [10, 25, 50];
+export const PAGE_SIZES = [10, 50, 100, 200, 500];
 
 export interface PaginationProps {
   // 0-based

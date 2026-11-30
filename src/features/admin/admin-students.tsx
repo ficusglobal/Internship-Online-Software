@@ -16,6 +16,8 @@ import { toast } from "../../shared/components/toast";
 import { ErrorState } from "../../shared/components/error-state";
 import { Skeleton, SkeletonRegion } from "../../shared/components/skeleton";
 import { Button } from "../../shared/components/ui";
+import { StudentPhoto } from "../../shared/components/student-photo";
+import { DetailPill } from "../../shared/components/detail-pills";
 import { Avatar, CopyButton, describeError, FormAlert, Panel, StatusBadge } from "./admin-ui";
 
 const PAID_STATUSES = new Set(["ENROLLED", "IN_PROGRESS", "COMPLETED"]);
@@ -64,7 +66,7 @@ const GENDERS: Record<string, string> = { MALE: "Male", FEMALE: "Female", OTHER:
 // letter's QR code is the student id). Consent, letter and group use the "owner or admin" endpoints.
 // `initialId` comes from the URL (/admin/students/:studentId); `onLookup` puts a new search in the URL,
 // so a lookup can be bookmarked, shared and reached with the back button. `onBack` returns to the list.
-export function StudentsSection({ initialId = "", onLookup, onBack }: { initialId?: string; onLookup?: (id: string) => void; onBack?: () => void }) {
+export function StudentsSection({ initialId = "", onLookup, onBack, showLookup = true, backLabel = "All students" }: { initialId?: string; onLookup?: (id: string) => void; onBack?: () => void; showLookup?: boolean; backLabel?: string }) {
   const [id, setId] = useState(initialId);
   const [busy, setBusy] = useState(false);
   // A "no such student" answer is a normal outcome (plain message); anything else is a failed request (retryable)
@@ -122,9 +124,10 @@ export function StudentsSection({ initialId = "", onLookup, onBack }: { initialI
     <>
       {initialId && onBack && (
         <button type="button" className="admin-back" onClick={onBack}>
-          <ArrowLeft size={16} /> All students
+          <ArrowLeft size={16} /> {backLabel}
         </button>
       )}
+      {showLookup && (
       <Panel title="Student lookup" text="Find a student by student ID (printed as the QR code on the acceptance letter) or user ID.">
         <form className="admin-lookup" onSubmit={submit}>
           <div className="admin-search">
@@ -137,6 +140,8 @@ export function StudentsSection({ initialId = "", onLookup, onBack }: { initialI
         </form>
         {error && <FormAlert message={error} />}
       </Panel>
+      )}
+      {!showLookup && error && <FormAlert message={error} />}
 
       {busy && !result ? (
         <StudentProfileSkeleton />
@@ -152,12 +157,16 @@ export function StudentsSection({ initialId = "", onLookup, onBack }: { initialI
 function StudentProfileView({ result, onViewConsent }: { result: Lookup; onViewConsent: (registrationId: string) => void }) {
   const student = result.student;
   const address = [student.collegeAddress, student.city, student.state, student.pincode].filter((part) => part?.trim()).join(", ");
-  const department = [student.department, student.departmentOther].filter(Boolean).join(" · ");
+  const department = student.departmentName ?? [student.department, student.departmentOther].filter(Boolean).join(" · ");
 
   return (
     <div className="student-view">
       <section className="student-hero">
-        <Avatar name={student.fullName} size="lg" />
+        {student.registrationId ? (
+          <StudentPhoto size={72} name={student.fullName} photoUrl={`/api/student/registrations/${encodeURIComponent(student.registrationId)}/photo`} />
+        ) : (
+          <Avatar name={student.fullName} size="lg" />
+        )}
         <div className="student-hero-main">
           <div className="student-hero-title">
             <h2>{student.fullName ?? "Student"}</h2>
@@ -179,7 +188,7 @@ function StudentProfileView({ result, onViewConsent }: { result: Lookup; onViewC
         </div>
         <dl className="student-hero-ids">
           {student.id && (
-            <div>
+            <div className="detail-pill">
               <dt>Student ID</dt>
               <dd>
                 <code>{student.id}</code> <CopyButton value={student.id} label="student ID" />
@@ -187,7 +196,7 @@ function StudentProfileView({ result, onViewConsent }: { result: Lookup; onViewC
             </div>
           )}
           {student.registrationId && (
-            <div>
+            <div className="detail-pill">
               <dt>Registration ID</dt>
               <dd>
                 <code>{student.registrationId}</code> <CopyButton value={student.registrationId} label="registration ID" />
@@ -252,34 +261,34 @@ function StudentProfileView({ result, onViewConsent }: { result: Lookup; onViewC
 
       <div className="student-info-grid">
         <InfoCard icon={<UserRound size={16} />} title="Personal">
-          <Item label="Full name" value={student.fullName} />
-          <Item label="Father's name" value={student.fatherName} />
-          <Item label="Gender" value={student.gender ? GENDERS[student.gender] ?? student.gender : undefined} />
-          <Item label="Mobile" value={student.mobileNo} />
-          <Item label="Email" value={student.email} wide />
+          <DetailPill label="Full name" value={student.fullName} />
+          <DetailPill label="Father's name" value={student.fatherName} />
+          <DetailPill label="Gender" value={student.gender ? GENDERS[student.gender] ?? student.gender : undefined} />
+          <DetailPill label="Mobile" value={student.mobileNo} />
+          <DetailPill label="Email" value={student.email} wide />
         </InfoCard>
 
         <InfoCard icon={<GraduationCap size={16} />} title="Academic">
-          <Item label="Degree" value={student.degree} />
-          <Item label="Department" value={department} />
-          <Item label="Semester" value={student.semester ? String(student.semester) : undefined} />
-          <Item label="Academic session" value={student.academicSession} />
-          <Item label="Major subject" value={student.majorSubject} wide />
-          <Item label="University registration no." value={student.registrationNumber} />
-          <Item label="College roll no." value={student.collegeRollNumber} />
+          <DetailPill label="Degree" value={student.degree} />
+          <DetailPill label="Department" value={department} />
+          <DetailPill label="Semester" value={student.semester ? String(student.semester) : undefined} />
+          <DetailPill label="Academic session" value={student.academicSession} />
+          <DetailPill label="Major subject" value={student.majorSubject} wide />
+          <DetailPill label="University registration no." value={student.registrationNumber} />
+          <DetailPill label="College roll no." value={student.collegeRollNumber} />
         </InfoCard>
 
         <InfoCard icon={<Building2 size={16} />} title="College">
-          <Item label="College" value={student.collegeName && (student.collegeCode ? `${student.collegeName} (${student.collegeCode})` : student.collegeName)} wide />
-          {student.universityName && <Item label="University" value={student.universityName} wide />}
-          <Item label="Address" value={address} wide />
+          <DetailPill label="College" value={student.collegeName && (student.collegeCode ? `${student.collegeName} (${student.collegeCode})` : student.collegeName)} wide />
+          {student.universityName && <DetailPill label="University" value={student.universityName} wide />}
+          <DetailPill label="Address" value={address} wide />
         </InfoCard>
 
         <InfoCard icon={<BookOpen size={16} />} title="Internship">
-          <Item label="Course" value={student.courseName} />
-          <Item label="Batch" value={student.batchName} />
-          <Item label="Internship registration no." value={student.internshipRegistrationNumber} />
-          <Item label="Status" value={student.registrationStatus ? <StatusBadge status={student.registrationStatus} /> : undefined} />
+          <DetailPill label="Course" value={student.courseName} />
+          <DetailPill label="Batch" value={student.batchName} />
+          <DetailPill label="Internship registration no." value={student.internshipRegistrationNumber} />
+          <DetailPill label="Status" value={student.registrationStatus ? <StatusBadge status={student.registrationStatus} /> : undefined} />
         </InfoCard>
       </div>
     </div>
@@ -292,7 +301,7 @@ function InfoCard({ icon, title, children }: { icon: ReactNode; title: string; c
       <h3>
         {icon} {title}
       </h3>
-      <dl className="student-fields">{children}</dl>
+      <dl className="detail-pills cols-2">{children}</dl>
     </section>
   );
 }
@@ -308,28 +317,14 @@ function StatusCard({ icon, title, children }: { icon: ReactNode; title: string;
   );
 }
 
-// A label/value pair; missing values show a dash so the layout does not shift between students
-function Item({ label, value, wide }: { label: string; value?: ReactNode; wide?: boolean }) {
-  const empty = value === undefined || value === null || value === "";
-  return (
-    <div className={wide ? "is-wide" : undefined}>
-      <dt>{label}</dt>
-      <dd className={empty ? "is-empty" : undefined}>{empty ? "—" : value}</dd>
-    </div>
-  );
-}
-
 // The profile's shape (header, three status cards, four info cards) so nothing moves when the data arrives
 function StudentProfileSkeleton() {
   const card = (rows: number, key: string) => (
     <section className="student-card" key={key}>
       <Skeleton width={140} height={20} />
-      <div className="student-fields">
+      <div className="detail-pills cols-2">
         {Array.from({ length: rows }, (_, index) => (
-          <div key={index}>
-            <Skeleton width="45%" height={12} />
-            <Skeleton width="80%" height={16} style={{ marginTop: 8 }} />
-          </div>
+          <Skeleton key={index} height={58} radius={14} />
         ))}
       </div>
     </section>

@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { PaginationProps } from "../shared/components/pagination";
+import { useUrlPaging, useUrlSearch } from "./use-url-state";
 
 export const DEFAULT_PAGE_SIZE = 10;
 
 export interface ListView<T> {
   // The rows of the current page; null while the list is still loading
   rows: T[] | null;
+  // The text in the search box (instant); the list filters on it after a short pause
   query: string;
   setQuery: (query: string) => void;
   // Number of items after searching (before paging)
@@ -16,25 +18,34 @@ export interface ListView<T> {
   pagination: Pick<PaginationProps, "page" | "pageSize" | "total" | "onPageChange" | "onPageSizeChange">;
 }
 
-// Search + paging for a list that is already in memory (every admin table except the server-paged student list).
+// Search + paging for a list that is already in memory. The search text, page and page size are kept in the
+// URL (see lib/use-url-state.ts), so a reload, the back button or a shared link shows the same view.
 // `searchText` returns the text a row can be found by. The view goes back to page 1 when the search text or
 // `resetKey` (e.g. the active filters) changes, and steps back when the last page empties (after a delete).
-export function useListView<T>(items: T[] | null, searchText: (item: T) => string, resetKey: unknown = "", initialSize = DEFAULT_PAGE_SIZE): ListView<T> {
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(initialSize);
+// `urlPrefix` separates two tables on one page.
+export function useListView<T>(items: T[] | null, searchText: (item: T) => string, resetKey: unknown = "", urlPrefix = ""): ListView<T> {
+  const search = useUrlSearch(urlPrefix);
+  const { page, pageSize, setPage, setPageSize } = useUrlPaging(urlPrefix, DEFAULT_PAGE_SIZE);
   const searchRef = useRef(searchText);
   searchRef.current = searchText;
 
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = search.query.trim().toLocaleLowerCase();
   const filtered = useMemo(
     () => (items === null ? null : needle ? items.filter((item) => searchRef.current(item).toLocaleLowerCase().includes(needle)) : items),
     [items, needle],
   );
 
+  // A changed search or filter starts at page 1 (but not on the first render, which must keep ?page= from the link)
+  const first = useRef(true);
+  const signature = `${needle}\u0001${String(resetKey)}`;
   useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
     setPage(0);
-  }, [needle, resetKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature]);
 
   const matches = filtered?.length ?? 0;
   const lastPage = Math.max(0, Math.ceil(matches / pageSize) - 1);
@@ -43,19 +54,10 @@ export function useListView<T>(items: T[] | null, searchText: (item: T) => strin
 
   return {
     rows,
-    query,
-    setQuery,
+    query: search.input,
+    setQuery: search.setInput,
     matches,
     total: items?.length ?? 0,
-    pagination: {
-      page: safePage,
-      pageSize,
-      total: matches,
-      onPageChange: setPage,
-      onPageSizeChange: (size: number) => {
-        setPageSize(size);
-        setPage(0);
-      },
-    },
+    pagination: { page: safePage, pageSize, total: matches, onPageChange: setPage, onPageSizeChange: setPageSize },
   };
 }

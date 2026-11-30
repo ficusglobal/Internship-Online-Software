@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { adminApi, type AdminBatch, type AdminCourse } from "../../lib/admin-api";
+import { useUrlState } from "../../lib/use-url-state";
 import { useListView } from "../../lib/use-list-view";
 import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { ErrorState } from "../../shared/components/error-state";
@@ -42,7 +43,9 @@ export function CoursesSection() {
   const [courseError, setCourseError] = useState("");
   const [courseKey, setCourseKey] = useState(0);
   const [courseEditor, setCourseEditor] = useState<CourseEditor>(null);
-  const [courseId, setCourseId] = useState("");
+  // The batch list's course filter lives in the URL (?course=)
+  const [{ course: courseId }, setCourseFilter] = useUrlState({ course: "" });
+  const setCourseId = (value: string) => setCourseFilter({ course: value });
   const [batches, setBatches] = useState<AdminBatch[] | null>(null);
   const [batchError, setBatchError] = useState("");
   const [batchKey, setBatchKey] = useState(0);
@@ -75,7 +78,7 @@ export function CoursesSection() {
   const reloadBatches = () => setBatchKey((key) => key + 1);
 
   const courseView = useListView(courses, (course) => [course.name, course.code, course.description].filter(Boolean).join(" "));
-  const batchView = useListView(batches, (batch) => [batch.batchName, batch.course?.name, batch.status].filter(Boolean).join(" "), courseId);
+  const batchView = useListView(batches, (batch) => [batch.batchName, batch.course?.name, batch.status].filter(Boolean).join(" "), courseId, "batches");
 
   const toggleCourse = (course: AdminCourse) => {
     const active = course.isActive !== false;
@@ -117,7 +120,7 @@ export function CoursesSection() {
         {courseError ? (
           <ErrorState title="Couldn't load courses" message={courseError} onRetry={reloadCourses} />
         ) : courses === null ? (
-          <TableSkeleton headers={["Name", "Code", "Hours (theory / practical / report)", "Total", "Status", "Actions"]} rows={2} rowHeight={57} toolbar label="Loading courses" />
+          <TableSkeleton headers={["Name", "Code", "Theory hours", "Practical hours", "Report hours", "Total hours", "Status", "Actions"]} rows={2} rowHeight={57} toolbar label="Loading courses" />
         ) : courses.length === 0 ? (
           <EmptyState text="No courses yet." actionLabel="Add course" onAction={() => setCourseEditor({})} />
         ) : courseView.rows ? (
@@ -135,8 +138,10 @@ export function CoursesSection() {
                       <tr>
                         <th>Name</th>
                         <th>Code</th>
-                        <th>Hours (theory / practical / report)</th>
-                        <th>Total</th>
+                        <th>Theory hours</th>
+                        <th>Practical hours</th>
+                        <th>Report hours</th>
+                        <th>Total hours</th>
                         <th>Status</th>
                         <th>Actions</th>
                       </tr>
@@ -146,9 +151,9 @@ export function CoursesSection() {
                         <tr key={course.id}>
                           <td>{course.name}</td>
                           <td className="admin-nowrap">{course.code}</td>
-                          <td>
-                            {course.theoryDurationHours ?? 0} / {course.practicalDurationHours ?? 0} / {course.reportPreparationHours ?? 0}
-                          </td>
+                          <td>{course.theoryDurationHours ?? 0}</td>
+                          <td>{course.practicalDurationHours ?? 0}</td>
+                          <td>{course.reportPreparationHours ?? 0}</td>
                           <td>{course.totalDurationHours ?? "—"}</td>
                           <td><ActiveBadge active={course.isActive} /></td>
                           <td>
@@ -188,7 +193,7 @@ export function CoursesSection() {
         {batchError ? (
           <ErrorState title="Couldn't load batches" message={batchError} onRetry={reloadBatches} />
         ) : batches === null ? (
-          <TableSkeleton headers={["Batch", "Course", "Start – End", "Fee", "Max", "Status", "Actions"]} rows={4} rowHeight={68} label="Loading batches" />
+          <TableSkeleton headers={["Batch", "Course", "Start date", "End date", "Fee", "Max students", "Status", "Batch status", "Actions"]} rows={4} rowHeight={57} label="Loading batches" />
         ) : batches.length === 0 ? (
           <EmptyState text={courseId ? "No batches for this course yet." : "No batches yet."} actionLabel="Add batch" onAction={() => setBatchEditor({})} />
         ) : batchView.rows && batchView.matches === 0 ? (
@@ -201,10 +206,12 @@ export function CoursesSection() {
                   <tr>
                     <th>Batch</th>
                     <th>Course</th>
-                    <th>Start – End</th>
+                    <th>Start date</th>
+                    <th>End date</th>
                     <th>Fee</th>
-                    <th>Max</th>
+                    <th>Max students</th>
                     <th>Status</th>
+                    <th>Batch status</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
@@ -213,15 +220,12 @@ export function CoursesSection() {
                     <tr key={batch.id}>
                       <td>{batch.batchName}</td>
                       <td>{batch.course?.name ?? "—"}</td>
-                      <td>
-                        {batch.startDate ?? "—"} – {batch.endDate ?? "—"}
-                      </td>
+                      <td className="admin-nowrap">{batch.startDate ?? "—"}</td>
+                      <td className="admin-nowrap">{batch.endDate ?? "—"}</td>
                       <td>₹{batch.fee}</td>
                       <td>{batch.maxStudents ?? "—"}</td>
-                      <td>
-                        <ActiveBadge active={batch.isActive} />
-                        <small className="admin-subtext">{batch.status}</small>
-                      </td>
+                      <td><ActiveBadge active={batch.isActive} /></td>
+                      <td>{batch.status ?? "—"}</td>
                       <td>
                         <RowActions
                           busy={rows.busyKey === `batch${batch.id}`}

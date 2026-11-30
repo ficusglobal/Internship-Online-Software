@@ -1,9 +1,12 @@
-import { Award, BookOpen, CalendarCheck, FileText, GraduationCap, LogOut } from "lucide-react";
+import { ArrowRight, Award, BookOpen, CalendarCheck, Check, FileText, LogOut } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { acceptanceLetterApi, ApiError, authApi, type AcceptanceLetter, type StudentDetails } from "../../lib/auth-api";
 import { ErrorState } from "../../shared/components/error-state";
 import { Skeleton, SkeletonRegion } from "../../shared/components/skeleton";
 import { Button } from "../../shared/components/ui";
+import { BrandLogo } from "../../shared/components/brand-logo";
+import { ProfilePhoto } from "./profile-photo";
+import { DetailPills } from "../../shared/components/detail-pills";
 import "../../styles/student-home.css";
 import "../../styles/consent.css";
 import { certificateAvailability, internshipIsOver } from "./student-certificate-rules";
@@ -85,24 +88,56 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
     { title: "View attendance", icon: CalendarCheck, action: undefined, text: "Your attendance record" },
   ];
 
+  const student = status?.student;
+  const paid = Boolean(status?.paid);
+  const cancelled = student?.registrationStatus === "CANCELLED";
+  // Where the student is: registered -> paid -> letter -> certificate
+  const journey = [
+    { label: "Registered", hindi: "पंजीकृत", done: Boolean(student) },
+    { label: "Fee paid", hindi: "भुगतान", done: paid },
+    { label: "Acceptance letter", hindi: "स्वीकृति पत्र", done: Boolean(status?.letter) },
+    { label: "Certificate", hindi: "प्रमाणपत्र", done: certificateReady },
+  ];
+  const current = journey.findIndex((step) => !step.done);
+  const meta = student ? [student.courseName, student.batchName, student.collegeName].filter(Boolean) : [];
+
   return (
     <main className="student-home">
       <header className="student-home-header">
-        <div className="student-home-brand">
-          <span className="brand-mark">
-            <GraduationCap size={20} />
-          </span>
-          Ficus Global
-        </div>
+        <BrandLogo tagline />
         <Button className="button-outline" onClick={onLogout}>
           <LogOut size={16} /> Logout
         </Button>
       </header>
 
       <section className="student-home-body">
-        <div className="student-home-welcome">
-          <h1>Welcome, {name}</h1>
-          <p>Choose what you want to open. Your details will appear here.</p>
+        <div className="home-hero">
+          <div className="home-hero-orbs" aria-hidden="true">
+            <i />
+            <i />
+          </div>
+          <ProfilePhoto registrationId={student?.registrationId} name={student?.fullName || name} />
+          <div className="home-hero-text">
+            <span className="home-hero-hello">Welcome back / स्वागत है</span>
+            <h1>{student?.fullName || name}</h1>
+            {status ? (
+              <>
+                <div className="home-hero-chips">
+                  <span className={`student-chip ${cancelled ? "is-bad" : paid ? "is-ok" : "is-warn"}`}>
+                    {cancelled ? "Cancelled" : paid ? "Enrolled · fee paid" : "Payment pending"}
+                  </span>
+                  {status.letter && (
+                    <span className="student-chip">
+                      <FileText size={13} /> {status.letter.letterNumber}
+                    </span>
+                  )}
+                </div>
+                {meta.length > 0 && <p className="home-hero-meta">{meta.join("  ·  ")}</p>}
+              </>
+            ) : (
+              <Skeleton height={16} width="70%" style={{ marginTop: 10 }} />
+            )}
+          </div>
         </div>
 
         {failed ? (
@@ -113,17 +148,29 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
           </div>
         )}
 
-        {status ? <StudentProfile student={status.student} /> : !failed && <StudentProfileSkeleton />}
+        {/* Progress */}
+        <ol className="student-journey" aria-label="Your progress">
+          {journey.map((step, index) => (
+            <li key={step.label} className={step.done ? "is-done" : index === current ? "is-current" : ""}>
+              <span className="student-journey-dot">{step.done ? <Check size={14} /> : index + 1}</span>
+              <span className="student-journey-label">
+                {step.label}
+                <small lang="hi">{step.hindi}</small>
+              </span>
+            </li>
+          ))}
+        </ol>
 
+        <h2 className="student-home-heading">Quick actions / त्वरित विकल्प</h2>
         <div className="student-home-grid">
-          {options.map((option) => {
+          {options.map((option, index) => {
             const Icon = option.icon;
             const available = Boolean(option.action);
             return (
               <button
                 key={option.title}
                 type="button"
-                className={`student-home-card ${available ? "" : "is-soon"}`}
+                className={`student-home-card tone-${index % 4} ${available ? "" : "is-soon"}`}
                 onClick={option.action}
                 disabled={!available}
               >
@@ -132,11 +179,19 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
                 </span>
                 <span className="student-home-card-title">{option.title}</span>
                 <span className="student-home-card-text">{option.text}</span>
-                {!available && option.soon !== false && <span className="student-home-soon">Coming soon</span>}
+                {available ? (
+                  <span className="student-home-open">
+                    Open <ArrowRight size={14} />
+                  </span>
+                ) : (
+                  option.soon !== false && <span className="student-home-soon">Coming soon</span>
+                )}
               </button>
             );
           })}
         </div>
+
+        {status ? <StudentProfile student={status.student} /> : !failed && <StudentProfileSkeleton />}
       </section>
 
       {certificateOpen && status?.letter && (
@@ -162,7 +217,7 @@ function StudentProfile({ student }: { student: Partial<StudentDetails> }) {
     ["College / कॉलेज", student.collegeName && (student.collegeCode ? `${student.collegeName} (${student.collegeCode})` : student.collegeName)],
     ["College address / पता", address],
     ["Degree / डिग्री", student.degree],
-    ["Department / विभाग", [student.department, student.departmentOther].filter(Boolean).join(" · ") || undefined],
+    ["Department / विभाग", student.departmentName ?? ([student.department, student.departmentOther].filter(Boolean).join(" · ") || undefined)],
     ["Semester / सेमेस्टर", student.semester ? String(student.semester) : undefined],
     ["Academic session / सत्र", student.academicSession],
     ["Major subject / मुख्य विषय", student.majorSubject],
@@ -175,17 +230,13 @@ function StudentProfile({ student }: { student: Partial<StudentDetails> }) {
   ];
   return (
     <section className="student-profile" aria-label="My details">
-      <h2>My details / मेरी जानकारी</h2>
-      <dl>
-        {rows
-          .filter(([, value]) => value)
-          .map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-      </dl>
+      <div className="student-profile-head">
+        <h2>My details / मेरी जानकारी</h2>
+      </div>
+      <DetailPills
+        columns={3}
+        items={rows.filter(([, value]) => value).map(([label, value]) => ({ label, value, wide: label.startsWith("College address") }))}
+      />
     </section>
   );
 }
@@ -195,14 +246,11 @@ function StudentProfileSkeleton() {
   return (
     <SkeletonRegion label="Loading your details" className="student-profile">
       <Skeleton width={180} height={22} />
-      <dl>
+      <div className="detail-pills cols-3">
         {Array.from({ length: 10 }, (_, index) => (
-          <div key={index}>
-            <Skeleton width="40%" height={12} />
-            <Skeleton width="75%" height={16} style={{ marginTop: 8 }} />
-          </div>
+          <Skeleton key={index} height={58} radius={14} />
         ))}
-      </dl>
+      </div>
     </SkeletonRegion>
   );
 }

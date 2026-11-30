@@ -26,6 +26,7 @@
   font-size: 19px;
   line-height: 1.5;
   padding: 0 86px;
+  position: relative;
 }
 
 .fg-letter p {
@@ -397,4 +398,23 @@
 /* styles.css sets a global table min-width (for the admin tables); the fixed-width certificate must not inherit it */
 .fg-cert-table {
   min-width: 0;
+}
+
+/* Student photo, about 3 x 3.5 cm (113 x 132 px at 96 dpi), right of the recipient block */
+.fg-letter-photo {
+  position: absolute;
+  right: 56px;
+  top: 372px;
+  width: 113px;
+  height: 132px;
+  overflow: hidden;
+  border: 1px solid #444;
+  background: #fff;
+}
+
+.fg-letter-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }

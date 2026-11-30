@@ -148,9 +148,10 @@ export function FormAlert({ message, onRetry }: { message: string; onRetry?: () 
 }
 
 // `actions` sits at the right of the heading (e.g. the "Add …" button)
-export function Panel({ title, text, actions, children }: { title: string; text?: string; actions?: ReactNode; children: ReactNode }) {
+// `fill`: the card is as tall as the window and its table scrolls inside it (the heading, filters and pager stay put)
+export function Panel({ title, text, actions, children, fill = false }: { title: string; text?: string; actions?: ReactNode; children: ReactNode; fill?: boolean }) {
   return (
-    <section className="admin-panel">
+    <section className={`admin-panel ${fill ? "is-fill" : ""}`}>
       <header className="admin-panel-head">
         <div>
           <h2>{title}</h2>
@@ -276,6 +277,7 @@ const STATUS_TONE: Record<string, string> = {
   PENDING: "warn",
   REJECTED: "bad",
   FAILED: "bad",
+  CANCELLED: "bad",
 };
 
 const STATUS_LABEL: Record<string, string> = { REGISTERED: "Payment pending", IN_PROGRESS: "In progress" };
@@ -346,6 +348,39 @@ export function RowActions({ busy, onEdit, active, onToggle, onDelete, children 
       )}
       {children}
       {busy && <LoaderCircle className="spin" size={15} />}
+    </div>
+  );
+}
+
+export interface SummaryCardProps {
+  label: string;
+  value?: number | string;
+  // With a handler the card is a button (e.g. a status filter); `active` marks the one that is applied
+  onClick?: () => void;
+  active?: boolean;
+}
+
+// A row of figures above a list. Cards with `onClick` act as filters.
+export function SummaryCards({ cards, loading = false }: { cards: SummaryCardProps[]; loading?: boolean }) {
+  return (
+    <div className="admin-summary" role="group" aria-label="Summary">
+      {cards.map((card) => {
+        const content = (
+          <>
+            <span>{card.label}</span>
+            <strong>{loading || card.value === undefined ? "—" : card.value}</strong>
+          </>
+        );
+        return card.onClick ? (
+          <button key={card.label} type="button" className={`admin-summary-card ${card.active ? "is-active" : ""}`} aria-pressed={card.active} onClick={card.onClick}>
+            {content}
+          </button>
+        ) : (
+          <div key={card.label} className="admin-summary-card">
+            {content}
+          </div>
+        );
+      })}
     </div>
   );
 }

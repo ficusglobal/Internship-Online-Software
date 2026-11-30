@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Eye } from "lucide-react";
 import { adminApi, type AdminAcademicSession, type AdminCollege, type AdminLetter } from "../../lib/admin-api";
+import { useUrlState } from "../../lib/use-url-state";
 import { useListView } from "../../lib/use-list-view";
 import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { ErrorState } from "../../shared/components/error-state";
@@ -11,8 +12,10 @@ import { byName, describeError, EmptyState, FormAlert, Loading, Panel, SearchInp
 // Issued acceptance letters, searched by college and session (read-only: letters are issued after payment)
 export function LettersSection({ onOpenStudent }: { onOpenStudent: (studentId: string) => void }) {
   // The letter number carries the college code, so the filter value is the code; sessions are filtered by name
-  const [collegeCode, setCollegeCode] = useState("");
-  const [session, setSession] = useState("");
+  // Filters live in the URL (?college=&session=)
+  const [{ college: collegeCode, session }, setFilters] = useUrlState({ college: "", session: "" });
+  const setCollegeCode = (value: string) => setFilters({ college: value });
+  const setSession = (value: string) => setFilters({ session: value });
   const [colleges, setColleges] = useState<AdminCollege[]>([]);
   const [sessions, setSessions] = useState<AdminAcademicSession[]>([]);
   const [optionsError, setOptionsError] = useState("");

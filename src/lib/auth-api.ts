@@ -23,6 +23,8 @@ export interface StudentDetails {
   collegeId: number;
   degree: string;
   department: string;
+  // The department to show ("B.Sc", or the typed name for Others); `department` is the code
+  departmentName?: string;
   // Free text, only present when the department is "Others"
   departmentOther?: string;
   semester?: number;
@@ -58,6 +60,11 @@ export interface StudentDetails {
   batchStartDate?: string;
   batchEndDate?: string;
   totalDurationHours?: number;
+  // From the issued letter: the QR code points at verificationUrl (set by the backend)
+  verificationCode?: string;
+  verificationUrl?: string;
+  hasPhoto?: boolean;
+  photoUrl?: string;
 }
 
 // Shape actually returned by GET /student/me and GET /student/{id}
@@ -87,6 +94,43 @@ function toStudentDetails(
   };
 }
 
+// GET /public/acceptance-letters/verify/{code} (no login). Fields with no value are left out; the mobile number is
+// masked and there is no email or id. 404 = unknown code, valid:false = registration cancelled after the letter was issued.
+export interface LetterVerification {
+  valid: boolean;
+  status?: string;
+  message?: string;
+  letterNumber?: string;
+  issuedAt?: string;
+  studentName?: string;
+  // A path from the server root; shown directly in an <img>
+  photoUrl?: string;
+  mobileNo?: string;
+  fatherName?: string;
+  gender?: string;
+  registrationNumber?: string;
+  collegeRollNumber?: string;
+  degree?: string;
+  department?: string;
+  semester?: number;
+  academicSession?: string;
+  majorSubject?: string;
+  collegeName?: string;
+  collegeCode?: string;
+  district?: string;
+  universityName?: string;
+  courseName?: string;
+  batchName?: string;
+  startDate?: string;
+  endDate?: string;
+  durationDays?: number;
+  theoryDurationHours?: number;
+  practicalDurationHours?: number;
+  reportPreparationHours?: number;
+  totalDurationHours?: number;
+  internshipStatus?: string;
+}
+
 // Shape of GET /acceptance-letters/me and POST /acceptance-letters/registrations/{id}
 export interface AcceptanceLetter {
   letterNumber: string;
@@ -104,6 +148,10 @@ export interface AcceptanceLetter {
   batchStartDate?: string;
   batchEndDate?: string;
   totalDurationHours?: number;
+  verificationCode?: string;
+  verificationUrl?: string;
+  hasPhoto?: boolean;
+  photoUrl?: string;
 }
 
 // POST /auth/register/student. The email must have been verified first (see registrationEmailApi);
@@ -368,6 +416,9 @@ export const authApi = {
       undefined,
       authToken ?? true,
     ).then(toStudentDetails),
+  // Public QR verification (no login): 404 "This QR code is not valid" for an unknown id
+  verifyLetter: (code: string) =>
+    request<LetterVerification>(`/public/acceptance-letters/verify/${encodeURIComponent(code)}`),
   getStudentById: (studentId: string) =>
     request<StudentApiResponse>(
       `/student/${encodeURIComponent(studentId)}`,
@@ -486,6 +537,32 @@ export const consentApi = {
   },
   download: (registrationId: string, authToken?: string) =>
     requestBlob(consentPath(registrationId), authToken ?? true),
+};
+
+// POST /student/registrations/{id}/photo and GET .../photo/status. canChange is false once the letter is issued.
+export interface PhotoStatus {
+  registrationId?: string;
+  studentId?: string;
+  hasPhoto: boolean;
+  // A path from the server root; absent when there is no photo
+  photoUrl?: string;
+  photoUploadedAt?: string;
+  canChange?: boolean;
+}
+
+const photoPath = (registrationId: string) => `/student/registrations/${encodeURIComponent(registrationId)}/photo`;
+
+// The student, the cafe that registered them and admins can use these; the photo itself needs the token
+export const photoApi = {
+  status: (registrationId: string, authToken?: string) =>
+    request<PhotoStatus>(`${photoPath(registrationId)}/status`, undefined, authToken ?? true),
+  upload: (registrationId: string, file: File, authToken?: string) => {
+    const body = new FormData();
+    body.append("file", file, "photo.jpg");
+    return request<PhotoStatus>(photoPath(registrationId), { method: "POST", body }, authToken ?? true);
+  },
+  // photoUrl comes from the backend as "/api/…" (a path from the server root); API paths here are relative to /api
+  download: (photoUrl: string, authToken?: string) => requestBlob(photoUrl.replace(/^\/api(?=\/)/, ""), authToken ?? true),
 };
 
 export interface StudentGroup {

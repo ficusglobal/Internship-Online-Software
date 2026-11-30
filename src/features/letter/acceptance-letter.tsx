@@ -20,7 +20,11 @@ import { checkoutRegistration, confirmRegistrationPayment, describePayment } fro
 import { formatCurrency } from "../../lib/utils";
 import { PaymentSummary } from "../../shared/components/payment-summary";
 import { ConsentUpload } from "../consent/consent-upload";
+import { PhotoUpload } from "../photo/photo-upload";
+import { usePhotoUrl } from "../../lib/use-photo-url";
 import { EmailOtp } from "../registration/email-otp";
+import { BrandLogo } from "../../shared/components/brand-logo";
+import { DetailPills } from "../../shared/components/detail-pills";
 import { WhatsappGroupCard } from "../student/whatsapp-group-card";
 import "../../styles/letter-number.css";
 import "../../styles/consent.css";
@@ -85,6 +89,8 @@ export function AcceptanceLetter({
   const [reloadKey, setReloadKey] = useState(0);
   const [details, setDetails] = useState<LetterDetails | null>(null);
   const [letter, setLetter] = useState<IssuedLetter | null>(null);
+  // The photo path from the upload box (the letter itself reports it only once issued)
+  const [photoPath, setPhotoPath] = useState<string | undefined>();
   const [issueError, setIssueError] = useState("");
   const [error, setError] = useState("");
   const [downloading, setDownloading] = useState(false);
@@ -143,8 +149,12 @@ export function AcceptanceLetter({
     batchEndDate: letter?.batchEndDate,
     totalDurationHours: letter?.totalDurationHours,
     letterNumber: letter?.letterNumber,
+    verificationCode: letter?.verificationCode,
+    verificationUrl: letter?.verificationUrl,
+    photoUrl: photoPath ?? letter?.photoUrl,
     acceptanceDate: letter?.generatedAt ?? details?.acceptanceDate,
-  }), [details, studentId, studentName, letter]);
+  }), [details, studentId, studentName, letter, photoPath]);
+  const photoSrc = usePhotoUrl(letterDetails.photoUrl, authToken);
   const issueDate = formatIssueDate(letter?.generatedAt);
   const registrationId = details?.registrationId;
   const paid = Boolean(letter) || ISSUED_STATUSES.has(details?.registrationStatus ?? "");
@@ -237,10 +247,7 @@ export function AcceptanceLetter({
   const header = (
     <header className="acceptance-letter-header">
       <div className="acceptance-letter-brand">
-        <span className="brand-mark">
-          <GraduationCap size={20} />
-        </span>
-        Ficus Global
+        <BrandLogo />
       </div>
       <div className="acceptance-letter-actions">
         <Button className="button-outline" onClick={onLogout}>
@@ -294,7 +301,7 @@ export function AcceptanceLetter({
               {downloading ? "Preparing PDF…" : "Download PDF"}
             </Button>
           </div>
-          <AcceptanceLetterDocument ref={letterRef} details={letterDetails} studentId={studentId} />
+          <AcceptanceLetterDocument ref={letterRef} details={letterDetails} studentId={studentId} photoSrc={photoSrc ?? undefined} />
         </div>
 
         <div className="acceptance-letter-info">
@@ -317,6 +324,13 @@ export function AcceptanceLetter({
               </small>
             )}
           </Card>
+
+          {registrationId && !cancelled && (
+            <Card className="info-card">
+              <h3>Photo / फोटो</h3>
+              <PhotoUpload registrationId={registrationId} authToken={authToken} onChange={(status) => setPhotoPath(status.hasPhoto ? status.photoUrl : undefined)} />
+            </Card>
+          )}
 
           {registrationId && !cancelled && (
             <Card className="info-card">
@@ -377,17 +391,20 @@ export function AcceptanceLetter({
 
           <Card className="info-card">
             <h3>Student Details</h3>
-            <ul>
-              <li><strong>Name:</strong> {letterDetails.fullName}</li>
-              <li><strong>Email:</strong> {details?.email}</li>
-              <li><strong>Mobile:</strong> {details?.mobileNo}</li>
-              <li><strong>University:</strong> {details?.universityName}</li>
-              <li><strong>College:</strong> {details?.collegeName}</li>
-              <li><strong>Course:</strong> {details?.courseName}</li>
-              <li><strong>Batch:</strong> {details?.batchName}</li>
-              <li><strong>Registration No:</strong> {details?.registrationNumber}</li>
-              <li><strong>Roll No:</strong> {details?.collegeRollNumber}</li>
-            </ul>
+            <DetailPills
+              columns={1}
+              items={[
+                { label: "Name", value: letterDetails.fullName },
+                { label: "Email", value: details?.email },
+                { label: "Mobile", value: details?.mobileNo },
+                { label: "University", value: details?.universityName },
+                { label: "College", value: details?.collegeName },
+                { label: "Course", value: details?.courseName },
+                { label: "Batch", value: details?.batchName },
+                { label: "Registration No", value: details?.registrationNumber },
+                { label: "Roll No", value: details?.collegeRollNumber },
+              ]}
+            />
           </Card>
           <Card className="info-card">
             <h3>Payment</h3>

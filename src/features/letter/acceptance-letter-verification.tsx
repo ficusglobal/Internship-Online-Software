@@ -1,59 +1,165 @@
-import { CheckCircle2, XCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { BadgeCheck, GraduationCap, Search, TriangleAlert, UserRound, XCircle } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { API_BASE_URL } from "../../constants/api";
+import { SiteNav } from "../auth/site-nav";
+import { AcceptanceLetterDocument } from "./acceptance-letter-document";
+import type { Theme } from "../../types";
+import { DetailPills, type DetailPillProps } from "../../shared/components/detail-pills";
 import { Skeleton } from "../../shared/components/skeleton";
 import { Card } from "../../shared/components/ui";
-import { ApiError, authApi, type StudentDetails } from "../../lib/auth-api";
+import { ApiError, authApi, type LetterVerification } from "../../lib/auth-api";
+import type { LetterDetails } from "../../lib/acceptance-letter";
+import { paths } from "../../lib/routes";
+import "../../styles/verification.css";
 
 interface AcceptanceLetterVerificationProps {
-  studentId: string;
+  // The verification code from the QR code: /student/verify/acceptance-letter/:code (also /verify-letter/:code).
+  // Empty when the page is opened without one.
+  code: string;
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
 }
 
-type VerificationResult =
+type Result =
   | { status: "loading" }
-  | { status: "done"; verified: boolean; student?: Partial<StudentDetails>; reason?: string }
+  | { status: "found"; data: LetterVerification }
+  | { status: "not-found"; message: string }
   | { status: "error"; message: string };
 
-export function AcceptanceLetterVerification({ studentId }: AcceptanceLetterVerificationProps) {
-  const [result, setResult] = useState<VerificationResult>({ status: "loading" });
+// "2026-12-01" -> "01-12-2026"
+const formatDate = (value?: string) => {
+  if (!value) return undefined;
+  const [year, month, day] = value.slice(0, 10).split("-");
+  return year && month && day ? `${day}-${month}-${year}` : undefined;
+};
+
+// Full names of the departments the backend returns by their display label ("B.A")
+const DEPARTMENT_NAMES: Record<string, string> = {
+  "B.A": "Bachelor of Arts",
+  "B.SC": "Bachelor of Science",
+  "B.COM": "Bachelor of Commerce",
+  "B.AGRI": "Bachelor of Agriculture",
+  "M.A": "Master of Arts",
+  "M.SC": "Master of Science",
+  "M.COM": "Master of Commerce",
+  "M.AGRI": "Master of Agriculture",
+};
+
+// "B.A" -> "Bachelor of Arts (B.A)"; a department that is not in the table (or typed by the student) as it came
+export const departmentName = (department?: string) => {
+  const full = department ? DEPARTMENT_NAMES[department.toUpperCase()] : undefined;
+  return full ? `${full} (${department})` : department;
+};
+
+// "01-12-2026 to 30-12-2026 (30 days)"
+export function durationText(data: LetterVerification): string | undefined {
+  const from = formatDate(data.startDate);
+  const to = formatDate(data.endDate);
+  const period = from && to ? `${from} to ${to}` : from ?? to;
+  const days = data.durationDays ? `${data.durationDays} days` : "";
+  const text = [period, days && (period ? `(${days})` : days)].filter(Boolean).join(" ");
+  return text || undefined;
+}
+
+// The response leaves empty fields out, so a row is shown only when it has a value
+const present = (items: DetailPillProps[]) => items.filter((item) => item.value !== undefined && item.value !== "");
+
+// The backend returns photoUrl as a path from the server root ("/api/public/…")
+const photoSrc = (photoUrl: string) => `${API_BASE_URL.replace(/\/api\/?$/, "")}${photoUrl}`;
+
+function LookupForm() {
+  const navigate = useNavigate();
+  const [value, setValue] = useState("");
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (value.trim()) navigate(paths.verifyLetter(value.trim()));
+  };
+  return (
+    <form className="verify-lookup" onSubmit={submit}>
+      <label className="verify-lookup-field">
+        <Search size={16} />
+        <input value={value} onChange={(event) => setValue(event.target.value)} placeholder="Verification code from the QR code" aria-label="Verification code" />
+      </label>
+      <button type="submit" className="button" disabled={!value.trim()}>
+        Verify
+      </button>
+    </form>
+  );
+}
+
+// The page a letter's QR code opens (public, no login): says whether the letter is genuine and shows the
+// student's card. GET /public/acceptance-letters/verify/{code}: 200 valid / not active, 404 unknown code.
+export function AcceptanceLetterVerification({ code, theme, setTheme }: AcceptanceLetterVerificationProps) {
+  const [result, setResult] = useState<Result>({ status: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
 
+  // A public check page must not be indexed
   useEffect(() => {
+    const meta = document.createElement("meta");
+    meta.name = "robots";
+    meta.content = "noindex";
+    document.head.appendChild(meta);
+    return () => {
+      meta.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!code) return;
     let active = true;
     setResult({ status: "loading" });
     authApi
-      .getStudentById(studentId)
-      .then((student) => {
-        if (!active) return;
-        // Accept an explicit `verified` flag, otherwise a returned student record counts as valid.
-        const verified = student?.verified ?? Boolean(student?.id || student?.fullName);
-        setResult({ status: "done", verified, student: student ?? undefined });
-      })
+      .verifyLetter(code)
+      .then((data) => active && setResult({ status: "found", data }))
       .catch((err: unknown) => {
         if (!active) return;
-        // 401/403 means the API refused an anonymous check, not that the letter is fake.
-        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-          setResult({ status: "error", message: "The verification service is not publicly accessible right now. Please try again later." });
-        } else if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
-          setResult({ status: "done", verified: false, reason: err.message });
+        if (err instanceof ApiError && (err.status === 404 || err.status === 400)) {
+          setResult({ status: "not-found", message: "This QR code does not match any letter issued by Ficus Global. The letter may be fake." });
         } else {
-          setResult({ status: "error", message: err instanceof Error ? err.message : "Unable to verify student" });
+          setResult({ status: "error", message: "Could not check right now, please try again." });
         }
       });
     return () => {
       active = false;
     };
-  }, [studentId, reloadKey]);
+  }, [code, reloadKey]);
+
+  // The same header as the rest of the site (contact strip + navigation), fixed at the top
+  const brand = <SiteNav role="student" page={null} theme={theme} setTheme={setTheme} />;
+
+  if (!code) {
+    return (
+      <main className="verification-page">
+        {brand}
+        <div className="verify-container">
+          <Card className="verification-card">
+            <h1>Verify an acceptance letter</h1>
+            <p>Scan the QR code on the letter, or enter the verification code from its address.</p>
+            <LookupForm />
+          </Card>
+        </div>
+      </main>
+    );
+  }
 
   if (result.status === "loading") {
     return (
       <main className="verification-page">
-        <div className="verification-container">
-          {/* Same card as the result, so the page does not change size when the answer arrives */}
+        {brand}
+        <div className="verify-container">
           <div role="status" aria-busy="true" aria-label="Verifying acceptance letter">
-            <Card className="verification-card">
-              <Skeleton width={64} height={64} radius="full" style={{ margin: "0 auto" }} />
-              <Skeleton width="60%" height={28} style={{ margin: "24px auto 12px" }} />
-              <Skeleton width="80%" height={14} style={{ margin: "0 auto" }} />
+            {/* Same shape as the result: banner, then the student card with its pills */}
+            <Skeleton height={76} radius={16} />
+            <Card className="verify-card verify-card-loading">
+              <div className="verify-card-body">
+                <Skeleton width={132} height={160} radius={14} />
+                <div className="detail-pills cols-2" style={{ flex: 1 }}>
+                  {Array.from({ length: 10 }, (_, index) => (
+                    <Skeleton key={index} height={58} radius={14} />
+                  ))}
+                </div>
+              </div>
             </Card>
           </div>
         </div>
@@ -64,9 +170,10 @@ export function AcceptanceLetterVerification({ studentId }: AcceptanceLetterVeri
   if (result.status === "error") {
     return (
       <main className="verification-page">
-        <div className="verification-container">
+        {brand}
+        <div className="verify-container">
           <Card className="verification-card verification-error">
-            <XCircle size={64} className="error-icon" />
+            <TriangleAlert size={56} className="error-icon" />
             <h1>Verification unavailable</h1>
             <p>{result.message}</p>
             <button type="button" className="button button-outline" onClick={() => setReloadKey((key) => key + 1)}>
@@ -78,27 +185,109 @@ export function AcceptanceLetterVerification({ studentId }: AcceptanceLetterVeri
     );
   }
 
-  const { verified, student, reason } = result;
+  if (result.status === "not-found") {
+    return (
+      <main className="verification-page">
+        {brand}
+        <div className="verify-container">
+          <Card className="verification-card verification-error">
+            <XCircle size={64} className="error-icon" />
+            <span className="verification-result is-false">NOT FOUND</span>
+            <h1>Acceptance Letter Not Verified</h1>
+            <p>{result.message}</p>
+          </Card>
+        </div>
+      </main>
+    );
+  }
+
+  const { data } = result;
+  const valid = data.valid !== false;
+  const student = present([
+    { label: "Student's Name", value: data.studentName },
+    { label: "Father's Name", value: data.fatherName },
+    { label: "Gender", value: data.gender && data.gender.charAt(0) + data.gender.slice(1).toLowerCase() },
+    { label: "Mobile", value: data.mobileNo },
+    { label: "University Reg. No.", value: data.registrationNumber },
+    { label: "University Roll No.", value: data.collegeRollNumber },
+    { label: "Department Name", value: departmentName(data.department) },
+    { label: "Semester", value: data.semester?.toString() },
+    { label: "Academic Session", value: data.academicSession },
+    { label: "Major Subject", value: data.majorSubject },
+  ]);
+  const college = present([
+    { label: "University Name", value: data.universityName, wide: true },
+    { label: "College Name", value: data.collegeName, wide: true },
+    { label: "College Code", value: data.collegeCode },
+    { label: "District", value: data.district },
+  ]);
+  const internship = present([
+    { label: "Internship Domain", value: data.courseName, wide: true },
+    { label: "Batch", value: data.batchName },
+    { label: "Duration", value: durationText(data) },
+    { label: "Theory Hours", value: data.theoryDurationHours?.toString() },
+    { label: "Practical Hours", value: data.practicalDurationHours?.toString() },
+    { label: "Report Preparation Hours", value: data.reportPreparationHours?.toString() },
+    { label: "Total Hours", value: data.totalDurationHours?.toString() },
+    { label: "Internship Status", value: data.internshipStatus && data.internshipStatus.charAt(0) + data.internshipStatus.slice(1).toLowerCase().replace(/_/g, " ") },
+  ]);
+  // What the printed letter shows (the public answer has no email, ids or payment data)
+  const letterDetails: LetterDetails = {
+    fullName: data.studentName,
+    registrationNumber: data.registrationNumber,
+    collegeName: data.collegeName,
+    universityName: data.universityName,
+    letterNumber: data.letterNumber,
+    acceptanceDate: data.issuedAt,
+    verificationCode: code,
+  };
+  const letter = present([
+    { label: "Letter Number", value: data.letterNumber },
+    { label: "Issued On", value: formatDate(data.issuedAt) },
+  ]);
+
   return (
     <main className="verification-page">
-      <div className="verification-container">
-        <Card className={`verification-card ${verified ? "verification-success" : "verification-error"}`}>
-          {verified ? <CheckCircle2 size={64} className="success-icon" /> : <XCircle size={64} className="error-icon" />}
-          <span className={`verification-result ${verified ? "is-true" : "is-false"}`}>{verified ? "TRUE" : "FALSE"}</span>
-          <h1>{verified ? "Acceptance Letter Verified" : "Acceptance Letter Not Verified"}</h1>
-          <p>
-            {verified
-              ? "This acceptance letter was issued by Ficus Global and is valid."
-              : "No valid acceptance letter was found for this QR code."}
-          </p>
-          <div className="verification-details">
-            <p><strong>Student ID:</strong> {studentId}</p>
-            {verified && student?.fullName && <p><strong>Name:</strong> {student.fullName}</p>}
-            {verified && student?.registrationNumber && <p><strong>Registration No:</strong> {student.registrationNumber}</p>}
-            {verified && student?.collegeName && <p><strong>Institution:</strong> {student.collegeName}</p>}
-            {!verified && reason && <p><strong>Reason:</strong> {reason}</p>}
-            <p><strong>Checked on:</strong> {new Date().toLocaleDateString("en-IN")}</p>
+      {brand}
+      <div className="verify-container">
+        <section className={`verify-banner ${valid ? "" : "is-invalid"}`} aria-label="Verification result">
+          {valid ? <BadgeCheck size={36} className="success-icon" /> : <TriangleAlert size={36} className="warn-icon" />}
+          <div>
+            <h1>{valid ? "Acceptance Letter Verified" : "Acceptance Letter Not Active"}</h1>
+            <p>{data.message ?? (valid ? "This acceptance letter is genuine and was issued by Ficus Global." : "This letter was issued but is no longer active.")}</p>
           </div>
+          <span className={`verification-result ${valid ? "is-true" : "is-false"}`}>{valid ? "VERIFIED" : "NOT ACTIVE"}</span>
+        </section>
+
+        {/* The acceptance letter itself, built from the verified details */}
+        <section className="verify-letter" aria-label="Acceptance letter">
+          <AcceptanceLetterDocument details={letterDetails} studentId={code} photoSrc={data.photoUrl ? photoSrc(data.photoUrl) : undefined} />
+        </section>
+
+        <Card className="verify-card">
+          {letter.length > 0 && <DetailPills columns={2} items={letter} label="Letter" />}
+          <div className="verify-card-body">
+            <div className="verify-photo" role="img" aria-label="Student photo">
+              {data.photoUrl ? <img src={photoSrc(data.photoUrl)} alt="Student" onError={(event) => (event.currentTarget.style.display = "none")} /> : null}
+              <UserRound size={44} />
+              <span>Photo</span>
+            </div>
+            <div className="verify-blocks">
+              {student.length > 0 && <DetailPills columns={2} items={student} label="Student" />}
+            </div>
+          </div>
+          {college.length > 0 && (
+            <section>
+              <h2 className="verify-heading">College</h2>
+              <DetailPills columns={2} items={college} label="College" />
+            </section>
+          )}
+          {internship.length > 0 && (
+            <section>
+              <h2 className="verify-heading">Internship</h2>
+              <DetailPills columns={3} items={internship} label="Internship" />
+            </section>
+          )}
         </Card>
       </div>
     </main>

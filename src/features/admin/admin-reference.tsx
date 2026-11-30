@@ -55,7 +55,7 @@ function NamedListPanel<Item extends Named>({ config }: { config: NamedListConfi
   const configRef = useRef(config);
   configRef.current = config;
   const { noun } = config;
-  const view = useListView(items, (item) => item.name);
+  const view = useListView(items, (item) => item.name, "", config.noun);
 
   useEffect(() => {
     const request = ++latest.current;

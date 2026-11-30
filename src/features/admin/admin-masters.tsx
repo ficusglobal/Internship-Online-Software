@@ -162,7 +162,7 @@ function UniversityModal({ item, onClose, onSaved }: { item?: AdminUniversity; o
 function DistrictsPanel({ districts, loading, onChanged }: { districts: AdminDistrict[]; loading: boolean; onChanged: () => void }) {
   const [editor, setEditor] = useState<{ item?: AdminDistrict } | null>(null);
   const rows = useRowAction();
-  const view = useListView(districts, (item) => item.name);
+  const view = useListView(districts, (item) => item.name, "", "districts");
 
   const remove = (item: AdminDistrict) => {
     void rows

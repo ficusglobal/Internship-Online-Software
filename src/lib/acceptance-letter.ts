@@ -26,8 +26,11 @@ export function buildLetterNumber(details: LetterDetails): string {
   return details.letterNumber || PENDING_LETTER_NUMBER;
 }
 
-export function verificationUrl(studentId: string): string {
-  return `${window.location.origin}${paths.verifyLetter(studentId)}`;
+// The address the QR code opens. The backend sends the full address with each letter (verificationUrl) and it is
+// used as given; only when just the code is known is it built from this site's own verification page.
+export function verificationUrl(details: LetterDetails): string {
+  if (details.verificationUrl) return details.verificationUrl;
+  return details.verificationCode ? `${window.location.origin}${paths.verifyLetter(details.verificationCode)}` : "";
 }
 
 // DD.MM.YYYY, as printed on the completion certificate. Accepts "YYYY-MM-DD" or an ISO timestamp.

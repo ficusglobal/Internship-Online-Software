@@ -44,17 +44,28 @@ export function RegistrationStepper({ steps, current, reached, locked, onSelect 
                 <button type="button" className="reg-step-button" onClick={() => onSelect(index)} aria-label={`Go back to step ${index + 1}: ${step.title}`}>
                   <span className="reg-step-dot">{marker}</span>
                   <span className="reg-step-label">{step.label}</span>
+                  <span className="reg-step-title-text">{step.title}</span>
                 </button>
               ) : (
                 <span className="reg-step-button" aria-current={state === "active" ? "step" : undefined}>
                   <span className="reg-step-dot">{marker}</span>
                   <span className="reg-step-label">{step.label}</span>
+                  <span className="reg-step-title-text">{step.title}</span>
                 </span>
               )}
             </li>
           );
         })}
       </ol>
+      {/* Wide screens: the stepper is a side panel, with a progress figure and a way to get help */}
+      <div className="reg-rail-extra">
+        <p className="reg-rail-percent">
+          <b>{Math.round(((current + 1) / steps.length) * 100)}%</b> complete
+        </p>
+        <p className="reg-rail-help">
+          Need help? <a href="mailto:ficusglobal18@gmail.com">ficusglobal18@gmail.com</a> · <a href="tel:+917654441009">7654441009</a>
+        </p>
+      </div>
     </nav>
   );
 }

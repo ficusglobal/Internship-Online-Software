@@ -1,0 +1,494 @@
+/* Sign-in screens (student, cyber cafe, administrator): a gradient hero on the left, the form card on the right.
+   Uses its own class names (login-*), so the older .auth-page rules do not interfere. */
+
+.login-screen {
+  --login-offset: calc(4rem + var(--site-strip, 0rem));
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  min-height: 100svh;
+  padding-top: var(--login-offset);
+  box-sizing: border-box;
+  background: var(--bg);
+}
+
+/* ------------------------------------------------------------------ hero */
+
+.login-hero {
+  position: relative;
+  display: grid;
+  align-content: center;
+  overflow: hidden;
+  padding: clamp(2rem, 5vw, 4.5rem);
+  color: #fff;
+  background:
+    radial-gradient(60rem 40rem at 0% 0%, #7c5cff 0%, transparent 60%),
+    radial-gradient(50rem 36rem at 100% 100%, #2563eb 0%, transparent 62%),
+    linear-gradient(135deg, #2b1b6b 0%, #4a2fb8 52%, #5b3fe0 100%);
+}
+
+/* A faint grid, fading out towards the edges */
+.login-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(circle at 30% 40%, #000 0%, transparent 75%);
+  mask-image: radial-gradient(circle at 30% 40%, #000 0%, transparent 75%);
+  pointer-events: none;
+}
+
+.login-hero-orbs i {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(40px);
+  opacity: 0.55;
+  animation: loginFloat 14s ease-in-out infinite;
+}
+
+.login-hero-orbs i:nth-child(1) {
+  top: -6rem;
+  right: -4rem;
+  width: 22rem;
+  height: 22rem;
+  background: #a78bfa;
+}
+
+.login-hero-orbs i:nth-child(2) {
+  bottom: -8rem;
+  left: -5rem;
+  width: 24rem;
+  height: 24rem;
+  background: #38bdf8;
+  animation-delay: -5s;
+}
+
+.login-hero-orbs i:nth-child(3) {
+  top: 40%;
+  left: 55%;
+  width: 12rem;
+  height: 12rem;
+  background: #f472b6;
+  opacity: 0.3;
+  animation-delay: -9s;
+}
+
+@keyframes loginFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2rem, -1.5rem, 0) scale(1.08);
+  }
+}
+
+.login-hero-inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 1.1rem;
+  max-width: 34rem;
+}
+
+.login-hero-kicker {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.login-hero h1 {
+  margin: 0;
+  font-size: clamp(2rem, 3.6vw, 3.2rem);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  font-weight: 800;
+}
+
+.login-hero h1 em {
+  font-style: normal;
+  background: linear-gradient(90deg, #fde68a, #fbcfe8 55%, #bae6fd);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.login-hero-text {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 1.02rem;
+  line-height: 1.55;
+}
+
+.login-hero-hindi {
+  margin-top: -0.4rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.95rem;
+}
+
+.login-hero-features {
+  display: grid;
+  gap: 10px;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.login-hero-features li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  transition: transform 0.2s, background 0.2s;
+}
+
+.login-hero-features li:hover {
+  transform: translateX(4px);
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.login-hero-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.1));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.login-hero-features b {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.login-hero-features small {
+  display: block;
+  margin-top: 1px;
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.login-hero-steps {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.login-hero-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.login-hero-steps li + li::before {
+  content: "";
+  width: clamp(1.5rem, 4vw, 3rem);
+  height: 2px;
+  margin: 0 10px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.15));
+}
+
+.login-hero-steps span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  color: #4a2fb8;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+/* The miniature letter, floating at the lower right (wide screens only: it needs the room) */
+.login-hero-letter {
+  display: none;
+  position: absolute;
+  right: clamp(1.5rem, 4vw, 4rem);
+  bottom: clamp(1.5rem, 4vw, 3rem);
+  z-index: 1;
+  display: grid;
+  gap: 12px;
+  width: 12.5rem;
+  padding: 14px;
+  border-radius: 16px;
+  background: #fff;
+  color: #1c2033;
+  box-shadow: 0 30px 60px -20px rgba(10, 5, 50, 0.6);
+  transform: rotate(4deg);
+  animation: loginBob 7s ease-in-out infinite;
+}
+
+@keyframes loginBob {
+  0%,
+  100% {
+    transform: rotate(4deg) translateY(0);
+  }
+  50% {
+    transform: rotate(3deg) translateY(-10px);
+  }
+}
+
+.login-hero-letter-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.login-hero-letter-head .brand-mark {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.5rem;
+}
+
+.login-hero-letter-head em {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 0.62rem;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.login-hero-letter-body {
+  display: grid;
+  gap: 7px;
+}
+
+.login-hero-letter-body span {
+  height: 7px;
+  border-radius: 4px;
+  background: #e6e8f2;
+}
+
+.login-hero-letter-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #4a2fb8;
+}
+
+.login-hero-letter-foot small {
+  color: #6b7285;
+  font-size: 0.68rem;
+}
+
+@media (min-width: 100rem) {
+  .login-hero-letter {
+    display: grid;
+  }
+}
+
+/* ------------------------------------------------------------------ form panel */
+
+.signin-panel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 2.5rem clamp(1.25rem, 4vw, 3.5rem);
+  background:
+    radial-gradient(34rem 24rem at 100% 0%, color-mix(in srgb, var(--purple) 12%, transparent), transparent 70%),
+    radial-gradient(30rem 22rem at 0% 100%, color-mix(in srgb, #38bdf8 10%, transparent), transparent 70%),
+    var(--bg);
+}
+
+.signin-panel .auth-card {
+  position: relative;
+  width: min(28rem, 100%);
+  margin: 0;
+  padding: 2rem 2rem 1.6rem;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow:
+    0 30px 60px -30px rgba(60, 40, 160, 0.35),
+    0 8px 24px -12px rgba(60, 40, 160, 0.18);
+  animation: loginRise 0.5s ease both;
+}
+
+/* A thin gradient line along the top edge of the card */
+.signin-panel .auth-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 24px auto;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, #7c5cff, #38bdf8, #f472b6);
+}
+
+@keyframes loginRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* The cyber cafe registration has more fields: wider card, two columns */
+.login-screen.auth-cyber-cafe .auth-card:has(.auth-form input[name="shopName"]) {
+  width: min(44rem, 100%);
+}
+
+.login-screen.auth-cyber-cafe .auth-card:has(.auth-form input[name="shopName"]) .auth-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1.25rem;
+}
+
+.login-screen.auth-cyber-cafe .auth-form > .button,
+.login-screen.auth-cyber-cafe .auth-form > .auth-login-inline,
+.login-screen.auth-cyber-cafe .auth-form > .auth-role-switch,
+.login-screen.auth-cyber-cafe .auth-form > .auth-switch-line,
+.login-screen.auth-cyber-cafe .auth-form > label.auth-span-2,
+.login-screen.auth-cyber-cafe .auth-form > .auth-api-error {
+  grid-column: 1 / -1;
+}
+
+.signin-panel .auth-card-heading h2 {
+  letter-spacing: -0.03em;
+}
+
+.signin-panel .auth-form .button,
+.signin-panel .auth-form button[type="submit"] {
+  min-height: 3rem;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #6a4df0, #4f35c9);
+  box-shadow: 0 14px 28px -12px rgba(79, 53, 201, 0.7);
+  transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
+}
+
+.signin-panel .auth-form button[type="submit"]:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+}
+
+.signin-panel .auth-form input {
+  border-radius: 12px;
+}
+
+.signin-panel .auth-form input:focus {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--purple) 20%, transparent);
+}
+
+[data-theme="dark"] .signin-panel .auth-card {
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.7);
+}
+
+/* ------------------------------------------------------------------ tablets and phones */
+
+@media (max-width: 64rem) {
+  .login-screen {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 5.75rem;
+  }
+
+  /* The hero becomes a compact banner above the card */
+  .login-hero {
+    padding: 1.5rem 1.25rem 3.5rem;
+  }
+
+  .login-hero-inner {
+    gap: 0.7rem;
+  }
+
+  .login-hero h1 {
+    font-size: 1.7rem;
+  }
+
+  .login-hero-features,
+  .login-hero-steps,
+  .login-hero-letter,
+  .login-hero-hindi {
+    display: none;
+  }
+
+  .signin-panel {
+    margin-top: -2.25rem;
+    padding: 0 1rem 2rem;
+    background: transparent;
+  }
+
+  .signin-panel .auth-card {
+    padding: 1.5rem 1.25rem 1.25rem;
+  }
+}
+
+@media (max-width: 40rem) {
+  .login-screen.auth-cyber-cafe .auth-card:has(.auth-form input[name="shopName"]) .auth-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-hero-orbs i,
+  .login-hero-letter,
+  .signin-panel .auth-card {
+    animation: none;
+  }
+}
+
+/* Secondary links under the form */
+.signin-panel .auth-role-switch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 14px;
+  border: 1px dashed color-mix(in srgb, var(--purple) 45%, var(--border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--purple) 5%, transparent);
+  color: var(--purple);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.signin-panel .auth-role-switch:hover {
+  background: var(--purple-soft);
+  border-style: solid;
+}
+
+.signin-panel .auth-login-inline,
+.signin-panel .forgot-password {
+  border: 0;
+  background: transparent;
+  color: var(--purple);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.signin-panel .forgot-password {
+  justify-self: end;
+}

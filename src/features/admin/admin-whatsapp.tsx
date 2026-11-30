@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Mail, MailPlus } from "lucide-react";
 import { adminApi, type AdminBatch, type AdminCollege, type AdminStudentRow, type WhatsappGroup } from "../../lib/admin-api";
+import { useUrlState } from "../../lib/use-url-state";
 import { useListView } from "../../lib/use-list-view";
 import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { ErrorState } from "../../shared/components/error-state";
@@ -43,8 +44,10 @@ export function WhatsappSection() {
   const [colleges, setColleges] = useState<AdminCollege[]>([]);
   const [batches, setBatches] = useState<AdminBatch[]>([]);
   const [optionsError, setOptionsError] = useState("");
-  const [collegeId, setCollegeId] = useState("");
-  const [batchId, setBatchId] = useState("");
+  // Filters live in the URL (?college=&batch=)
+  const [{ college: collegeId, batch: batchId }, setFilters] = useUrlState({ college: "", batch: "" });
+  const setCollegeId = (value: string) => setFilters({ college: value });
+  const setBatchId = (value: string) => setFilters({ batch: value });
   const [groups, setGroups] = useState<WhatsappGroup[] | null>(null);
   const [listError, setListError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -125,7 +128,7 @@ export function WhatsappSection() {
       {listError ? (
         <ErrorState title="Couldn't load WhatsApp groups" message={listError} onRetry={reload} />
       ) : groups === null ? (
-        <TableSkeleton headers={["Group", "College", "Batch", "Status", "Actions"]} rows={6} rowHeight={84} label="Loading WhatsApp groups" />
+        <TableSkeleton headers={["Group", "Invite link", "College", "College code", "Batch", "Course", "Status", "Actions"]} rows={6} rowHeight={57} label="Loading WhatsApp groups" />
       ) : groups.length === 0 ? (
         <EmptyState
           text={collegeId || batchId ? "No WhatsApp groups match these filters." : "No WhatsApp groups yet."}
@@ -141,8 +144,11 @@ export function WhatsappSection() {
               <thead>
                 <tr>
                   <th>Group</th>
+                  <th>Invite link</th>
                   <th>College</th>
+                  <th>College code</th>
                   <th>Batch</th>
+                  <th>Course</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -153,22 +159,20 @@ export function WhatsappSection() {
                   const busy = rows.busyKey === `g${group.id}`;
                   return (
                     <tr key={group.id}>
+                      <td>{group.groupName}</td>
                       <td>
-                        {group.groupName}
-                        {group.groupUrl.startsWith(INVITE_PREFIX) && (
-                          <a className="admin-subtext admin-link-text" href={group.groupUrl} target="_blank" rel="noopener noreferrer">
+                        {group.groupUrl.startsWith(INVITE_PREFIX) ? (
+                          <a className="admin-link-text" href={group.groupUrl} target="_blank" rel="noopener noreferrer">
                             {group.groupUrl}
                           </a>
+                        ) : (
+                          "—"
                         )}
                       </td>
-                      <td>
-                        {group.collegeName ?? `College #${group.collegeId}`}
-                        {group.collegeCode && <small className="admin-subtext">{group.collegeCode}</small>}
-                      </td>
-                      <td>
-                        {group.batchName ?? `Batch #${group.batchId}`}
-                        {group.courseName && <small className="admin-subtext">{group.courseName}</small>}
-                      </td>
+                      <td>{group.collegeName ?? `College #${group.collegeId}`}</td>
+                      <td className="admin-nowrap">{group.collegeCode ?? "—"}</td>
+                      <td>{group.batchName ?? `Batch #${group.batchId}`}</td>
+                      <td>{group.courseName ?? "—"}</td>
                       <td><ActiveBadge active={group.isActive} /></td>
                       <td>
                         <RowActions busy={busy} active={group.isActive} onEdit={() => setEditor({ group })} onToggle={() => toggle(group)} onDelete={() => remove(group)}>
