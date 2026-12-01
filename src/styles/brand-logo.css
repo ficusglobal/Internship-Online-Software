@@ -70,13 +70,13 @@
 }
 
 .brand-logo-text small {
-  padding: 2px 7px;
-  background: var(--logo-orange);
-  color: #fff;
-  font-family: Arial, sans-serif;
-  font-size: 0.56rem;
+  padding: 0;
+  background: none;
+  color: #c2410c;
+  font-family: "DM Sans", Arial, sans-serif;
+  font-size: 0.62rem;
   font-weight: 700;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.06em;
   white-space: nowrap;
 }
 
@@ -104,4 +104,12 @@
   flex: none;
   width: calc(var(--globe) * 1.1);
   height: auto;
+}
+
+[data-theme="dark"] .brand-logo:not(.is-light) .brand-logo-text small {
+  color: #fdba74;
+}
+
+.brand-logo.is-light .brand-logo-text small {
+  color: #fed7aa;
 }
