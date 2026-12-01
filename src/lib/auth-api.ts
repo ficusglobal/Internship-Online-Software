@@ -239,6 +239,7 @@ export interface InternshipCourse {
   name: string;
   code: string;
   description?: string;
+  totalDurationHours?: number;
 }
 
 export interface InternshipBatch {

@@ -492,3 +492,85 @@
 .signin-panel .forgot-password {
   justify-self: end;
 }
+
+/* ------------------------------------------------------------------ calmer second pass */
+
+/* A deeper, quieter gradient; the bright orbs are kept faint */
+.login-hero {
+  background:
+    radial-gradient(46rem 30rem at 0% 0%, rgba(124, 92, 255, 0.55) 0%, transparent 60%),
+    linear-gradient(150deg, #1b1745 0%, #2d2a7a 55%, #3b37a8 100%);
+}
+
+.login-hero-orbs i {
+  opacity: 0.22;
+}
+
+.login-hero-inner {
+  gap: 0.9rem;
+  max-width: 30rem;
+}
+
+.login-hero h1 {
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+}
+
+.login-hero-features {
+  gap: 8px;
+}
+
+.login-hero-features li {
+  padding: 10px 12px;
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: none;
+}
+
+.login-hero-features li:hover {
+  transform: none;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.login-hero-icon {
+  width: 38px;
+  height: 38px;
+}
+
+/* The form card: plain and roomy, no top line */
+.signin-panel {
+  align-content: center;
+  padding: 1.5rem clamp(1rem, 4vw, 3.5rem);
+}
+
+.signin-panel .auth-card {
+  padding: 1.75rem 1.75rem 1.4rem;
+  border-radius: 20px;
+  box-shadow: 0 24px 50px -30px rgba(40, 30, 120, 0.35);
+}
+
+.signin-panel .auth-card::before {
+  display: none;
+}
+
+/* The grey explanatory box above the fields is filler */
+.signin-panel .role-context {
+  display: none;
+}
+
+.signin-panel .auth-card-heading h2 {
+  font-size: 1.45rem;
+  line-height: 1.25;
+}
+
+.signin-panel .auth-card-heading p,
+.signin-panel .auth-description-bilingual {
+  font-size: 0.9rem;
+}
+
+.login-screen {
+  min-height: 100svh;
+}
+
+.login-screen.auth-cyber-cafe .auth-card:has(.auth-form input[name="shopName"]) {
+  width: min(46rem, 100%);
+}

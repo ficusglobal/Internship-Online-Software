@@ -7,6 +7,7 @@ import type { StudentDetails } from "./lib/auth-api";
 import { allowedReturn, homeFor, loginFor, paths } from "./lib/routes";
 import type { Theme } from "./types";
 import { screens } from "./lib/screens";
+import { WhatsappFab } from "./shared/components/whatsapp-fab";
 
 // Each screen is its own chunk (see lib/screens.ts), loaded when its route is first opened.
 // Sign-in stays eager: it is the first screen everyone sees.
@@ -158,6 +159,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <AppRoutes />
+      <WhatsappFab />
       <ToastViewport />
     </BrowserRouter>
   );

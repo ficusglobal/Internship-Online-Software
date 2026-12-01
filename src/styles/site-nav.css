@@ -483,3 +483,8 @@ body .auth-page {
     font-size: 0.98rem;
   }
 }
+
+/* Four public links (Home, Features, FAQ, Contact) in the phone tab bar */
+.site-tabs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}

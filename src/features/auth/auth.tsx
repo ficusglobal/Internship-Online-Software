@@ -24,6 +24,7 @@ import { preload, screens } from "../../lib/screens";
 import { RegistrationSkeleton } from "../registration/registration-skeleton";
 import { SiteNav } from "./site-nav";
 import { LoginHero } from "./login-hero";
+import { HomePage } from "../home/home-page";
 import "../../styles/login-screen.css";
 import "../../styles/auth-layout.css";
 import "../../styles/auth-role.css";
@@ -447,6 +448,15 @@ export function SignIn({ view, onAuthenticated, theme, setTheme }: SignInProps) 
       setTheme={setTheme}
     />
   );
+  // The home page is a full landing page of its own
+  if (publicPage === "home") {
+    return (
+      <main className="home-screen">
+        {navigation}
+        <HomePage onRegister={showRegister} onLogin={showLogin} onCafeRegister={showCyberCafeRegister} onCafeLogin={showCyberCafeLogin} />
+      </main>
+    );
+  }
   if (publicPage) {
     const page = publicPages[publicPage];
     return (
@@ -456,20 +466,9 @@ export function SignIn({ view, onAuthenticated, theme, setTheme }: SignInProps) 
           <span className="auth-eyebrow">{page.eyebrow}</span>
           <h1>{page.title}</h1>
           <BilingualText english={page.description} hindi={page.hindi} />
-          {publicPage === "home" ? (
-            <div className="public-page-actions">
-              <Button onClick={showRegister} onPointerEnter={() => preload("registration")} onFocus={() => preload("registration")}>
-                Student registration <ArrowRight size={16} />
-              </Button>
-              <button className="public-login-button" onClick={showLogin}>
-                Student login <ArrowRight size={16} />
-              </button>
-            </div>
-          ) : (
             <Button onClick={showRegister} onPointerEnter={() => preload("registration")} onFocus={() => preload("registration")}>
               Get started <ArrowRight size={16} />
             </Button>
-          )}
         </section>
       </main>
     );

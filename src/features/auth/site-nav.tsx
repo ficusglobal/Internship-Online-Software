@@ -1,5 +1,6 @@
-import { Building2, Check, ChevronDown, GraduationCap, Home, LogIn, type LucideIcon, Mail, MapPin, Moon, Phone, ShieldCheck, Sparkles, Sun, UserPlus } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Building2, Check, ChevronDown, CircleHelp, GraduationCap, Home, LogIn, type LucideIcon, Mail, MapPin, Moon, Phone, ShieldCheck, Sparkles, Sun, UserPlus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { paths } from "../../lib/routes";
 import { preload } from "../../lib/screens";
 import { BrandLogo } from "../../shared/components/brand-logo";
@@ -20,10 +21,21 @@ interface SiteNavProps {
   setTheme: (theme: Theme) => void;
 }
 
-const LINKS: Array<{ page: NavPage; label: string; path: string; icon: LucideIcon }> = [
-  { page: "home", label: "Home", path: paths.home, icon: Home },
-  { page: "features", label: "Features", path: paths.features, icon: Sparkles },
-  { page: "contact", label: "Contact", path: paths.contact, icon: Mail },
+// Home goes to the top of the home page; the others scroll to that section of the home page (#features, #faq, #contact)
+interface NavLink {
+  key: string;
+  page?: NavPage;
+  label: string;
+  // The id of the section on the home page; absent for Home itself
+  section?: string;
+  icon: LucideIcon;
+}
+
+const LINKS: NavLink[] = [
+  { key: "home", page: "home", label: "Home", icon: Home },
+  { key: "features", label: "Features", section: "features", icon: Sparkles },
+  { key: "faq", label: "FAQ", section: "faq", icon: CircleHelp },
+  { key: "contact", label: "Contact", section: "contact", icon: Mail },
 ];
 
 const ROLES: Array<{ role: Role; label: string; hint: string; icon: LucideIcon; path: string }> = [
@@ -37,6 +49,54 @@ const ROLES: Array<{ role: Role; label: string; hint: string; icon: LucideIcon; 
 // tab bar at the bottom of the screen and the buttons get compact.
 export function SiteNav({ role, page, action = null, theme, setTheme }: SiteNavProps) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const onHome = pathname === paths.home;
+  // The tab that is lit on the home page: follows the section in view while scrolling, and the clicked link at once
+  const [activeKey, setActiveKey] = useState("home");
+  // After a click the page scrolls smoothly through other sections; they must not steal the highlight meanwhile
+  const clickedAt = useRef(0);
+
+  useEffect(() => {
+    if (!onHome) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      if (Date.now() - clickedAt.current < 900) return;
+      const offset = 4 * 16 + 36 + 80; // header + contact strip + some air
+      const probe = window.scrollY + offset;
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      let next = "home";
+      for (const link of LINKS) {
+        const element = link.section ? document.getElementById(link.section) : null;
+        if (element && element.getBoundingClientRect().top + window.scrollY <= probe) next = link.key;
+      }
+      setActiveKey(atBottom ? "contact" : next);
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [onHome]);
+
+  // Opens the home page, at the top or at one of its sections (the home page scrolls to the #hash)
+  const openLink = (link: NavLink) => {
+    clickedAt.current = Date.now();
+    setActiveKey(link.key);
+    if (link.section) navigate(`${paths.home}#${link.section}`);
+    else {
+      navigate(paths.home);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+  // On the home page the lit tab follows the scroll; on other pages only the matching public page is lit
+  const isLit = (link: NavLink) => (onHome ? link.key === activeKey : Boolean(link.page && page === link.page));
   const current = ROLES.find((item) => item.role === role) ?? ROLES[0];
   const CurrentIcon = current.icon;
 
@@ -74,9 +134,9 @@ export function SiteNav({ role, page, action = null, theme, setTheme }: SiteNavP
           </a>
 
           <nav className="site-links" aria-label="Public pages">
-            {LINKS.map(({ page: target, label, path }) => (
-              <button key={target} type="button" className={page === target ? "is-active" : ""} aria-current={page === target ? "page" : undefined} onClick={() => navigate(path)}>
-                {label}
+            {LINKS.map((link) => (
+              <button key={link.key} type="button" className={isLit(link) ? "is-active" : ""} aria-current={isLit(link) ? "page" : undefined} onClick={() => openLink(link)}>
+                {link.label}
               </button>
             ))}
           </nav>
@@ -151,12 +211,15 @@ export function SiteNav({ role, page, action = null, theme, setTheme }: SiteNavP
       {/* Tablets and phones: the public pages as a tab bar */}
       {page && (
         <nav className="site-tabs" aria-label="Public pages">
-          {LINKS.map(({ page: target, label, path, icon: Icon }) => (
-            <button key={target} type="button" className={page === target ? "is-active" : ""} aria-current={page === target ? "page" : undefined} onClick={() => navigate(path)}>
-              <Icon size={19} />
-              {label}
-            </button>
-          ))}
+          {LINKS.map((link) => {
+            const Icon = link.icon;
+            return (
+              <button key={link.key} type="button" className={isLit(link) ? "is-active" : ""} aria-current={isLit(link) ? "page" : undefined} onClick={() => openLink(link)}>
+                <Icon size={19} />
+                {link.label}
+              </button>
+            );
+          })}
         </nav>
       )}
     </>

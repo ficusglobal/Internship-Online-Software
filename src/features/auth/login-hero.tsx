@@ -1,4 +1,4 @@
-import { Award, BadgeCheck, CreditCard, FileText, GraduationCap, LayoutDashboard, type LucideIcon, QrCode, ShieldCheck, Sparkles, Store, UserRoundCheck, Users } from "lucide-react";
+import { Award, BadgeCheck, CreditCard, FileText, LayoutDashboard, type LucideIcon, QrCode, ShieldCheck, Sparkles, Store, UserRoundCheck, Users } from "lucide-react";
 
 type Role = "student" | "cyber-cafe" | "admin";
 
@@ -99,38 +99,8 @@ export function LoginHero({ role, registering }: { role: Role; registering: bool
           ))}
         </ul>
 
-        <ol className="login-hero-steps" aria-label="How it works">
-          {copy.steps.map((step, index) => (
-            <li key={step}>
-              <span>{index + 1}</span>
-              {step}
-            </li>
-          ))}
-        </ol>
       </div>
 
-      {/* A miniature acceptance letter with its QR code */}
-      <div className="login-hero-letter" aria-hidden="true">
-        <div className="login-hero-letter-head">
-          <span className="brand-mark">
-            <GraduationCap size={14} />
-          </span>
-          <b>Ficus Global</b>
-          <em>
-            <BadgeCheck size={12} /> VERIFIED
-          </em>
-        </div>
-        <div className="login-hero-letter-body">
-          <span style={{ width: "70%" }} />
-          <span style={{ width: "92%" }} />
-          <span style={{ width: "58%" }} />
-          <span style={{ width: "80%" }} />
-        </div>
-        <div className="login-hero-letter-foot">
-          <QrCode size={34} />
-          <small>Scan to verify</small>
-        </div>
-      </div>
     </aside>
   );
 }

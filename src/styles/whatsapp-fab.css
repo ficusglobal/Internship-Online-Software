@@ -1,0 +1,229 @@
+/* Floating WhatsApp support button (shared/components/whatsapp-fab.tsx) */
+
+.wa-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 16px;
+  border-radius: 999px;
+  background: #fff;
+  color: #1f2937;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.06);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.wa-fab:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 20px 40px -12px rgba(18, 140, 126, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.wa-fab:focus-visible {
+  outline: 3px solid #25d366;
+  outline-offset: 3px;
+}
+
+[data-theme="dark"] .wa-fab {
+  background: #1f2937;
+  color: #f3f4f6;
+}
+
+.wa-fab-icon {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #25d366, #128c7e);
+  color: #fff;
+}
+
+/* A soft ring that spreads out of the icon */
+.wa-fab-icon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #25d366;
+  opacity: 0;
+  z-index: -1;
+}
+
+.wa-fab.is-bouncing {
+  animation: wa-bounce 1.3s cubic-bezier(0.28, 0.84, 0.42, 1);
+}
+
+.wa-fab.is-bouncing .wa-fab-icon::before {
+  animation: wa-ring 1.3s ease-out;
+}
+
+@keyframes wa-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  15% {
+    transform: translateY(-22px);
+  }
+  30% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-12px);
+  }
+  60% {
+    transform: translateY(0);
+  }
+  75% {
+    transform: translateY(-5px);
+  }
+  90% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes wa-ring {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+/* Tablets and phones: lift it above the bottom tab bar; the label shrinks away on phones */
+@media (max-width: 1024px) {
+  .wa-fab {
+    bottom: 5.4rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .wa-fab {
+    right: 14px;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .wa-fab-label {
+    display: none;
+  }
+  .wa-fab-icon {
+    box-shadow: 0 12px 26px -8px rgba(18, 140, 126, 0.7);
+  }
+}
+
+/* The phone registration sheet has its own bottom buttons */
+@media (max-width: 639px) {
+  body:has(.reg-page) .wa-fab {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-fab,
+  .wa-fab.is-bouncing,
+  .wa-fab.is-bouncing .wa-fab-icon::before {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------ nicer look */
+
+.wa-fab {
+  gap: 12px;
+  padding: 7px 8px 7px 20px;
+  border: 1px solid rgba(37, 211, 102, 0.35);
+  background: linear-gradient(180deg, #ffffff, #f1fdf5);
+  box-shadow: 0 18px 40px -14px rgba(18, 140, 126, 0.55), 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+.wa-fab:hover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 24px 46px -14px rgba(18, 140, 126, 0.7), 0 6px 14px rgba(0, 0, 0, 0.1);
+}
+
+[data-theme="dark"] .wa-fab {
+  background: linear-gradient(180deg, #1f2937, #16221f);
+  border-color: rgba(37, 211, 102, 0.4);
+}
+
+.wa-fab-label {
+  display: grid;
+  gap: 1px;
+  line-height: 1.2;
+}
+
+.wa-fab-label b {
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.wa-fab-label small {
+  color: #128c7e;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+[data-theme="dark"] .wa-fab-label small {
+  color: #4ade80;
+}
+
+.wa-fab-icon {
+  width: 56px;
+  height: 56px;
+  background: linear-gradient(145deg, #4ade80 0%, #25d366 45%, #128c7e 100%);
+  box-shadow: 0 0 0 4px rgba(37, 211, 102, 0.22), 0 10px 20px -6px rgba(18, 140, 126, 0.8), inset 0 2px 3px rgba(255, 255, 255, 0.45);
+  transition: transform 0.25s;
+}
+
+.wa-fab:hover .wa-fab-icon {
+  transform: rotate(-8deg) scale(1.06);
+}
+
+/* A slow, gentle ring all the time (the stronger one on bounce is above) */
+.wa-fab-icon::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid rgba(37, 211, 102, 0.55);
+  animation: wa-idle 2.8s ease-out infinite;
+}
+
+@keyframes wa-idle {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+@media (max-width: 520px) {
+  .wa-fab {
+    border: 0;
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-fab-icon::after {
+    animation: none;
+    opacity: 0;
+  }
+}
