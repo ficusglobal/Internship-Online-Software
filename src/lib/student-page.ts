@@ -103,26 +103,27 @@ export function query(params: Record<string, string | number | undefined>): stri
   return text ? `?${text}` : "";
 }
 
-// The backend allows page sizes 1-200, so a bigger page (500) is read as several requests of CHUNK rows
-const MAX_SERVER_SIZE = 200;
-const CHUNK = 100;
+// The backend allows page sizes 1-500 (API guide, 1 Dec 2026)
+export const MAX_SERVER_SIZE = 500;
 
-// One page of a student list from `path`, whatever its size: sizes up to 200 are one request; 500 is five
-// requests of 100 that are put together (the first one reports the totals).
+// One page of a student list from `path`
 export async function fetchStudentPage(path: string, filters: StudentFilters): Promise<StudentPage> {
   const { page = 0, size = 10, ...rest } = filters;
-  const one = async (pageNumber: number, pageSize: number) =>
-    toStudentPage(await request<unknown>(`${path}${query({ ...rest, page: pageNumber, size: pageSize })}`, undefined, true), pageSize);
+  return toStudentPage(await request<unknown>(`${path}${query({ ...rest, page, size: Math.min(size, MAX_SERVER_SIZE) })}`, undefined, true), size);
+}
 
-  if (size <= MAX_SERVER_SIZE) return one(page, size);
-
-  const parts = Math.ceil(size / CHUNK);
-  const results = await Promise.all(Array.from({ length: parts }, (_, index) => one(page * parts + index, CHUNK)));
-  const total = results[0].total;
-  return {
-    rows: results.flatMap((result) => result.rows),
-    total,
-    totalPages: total !== undefined ? Math.max(1, Math.ceil(total / size)) : undefined,
-    clientPaged: false,
-  };
+// Every row of a student list, read page by page (500 at a time). The server lists students newest first; this is
+// what an alphabetical list needs, because a name order cannot be had one server page at a time.
+// A safety stop of 40 pages (20,000 students) keeps a misbehaving backend from looping.
+export async function loadAllRows(fetchPage: (filters: StudentFilters) => Promise<StudentPage>, filters: StudentFilters): Promise<AdminStudentRow[]> {
+  const rows: AdminStudentRow[] = [];
+  for (let page = 0; page < 40; page++) {
+    const result = await fetchPage({ ...filters, page, size: MAX_SERVER_SIZE });
+    // A plain-array answer is everything at once
+    if (result.clientPaged) return result.rows;
+    rows.push(...result.rows);
+    const last = result.totalPages !== undefined ? page + 1 >= result.totalPages : result.rows.length < MAX_SERVER_SIZE;
+    if (last || result.rows.length === 0) break;
+  }
+  return rows;
 }

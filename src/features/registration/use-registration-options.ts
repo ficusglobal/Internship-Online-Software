@@ -12,7 +12,6 @@ import {
   type MasterUniversity,
 } from "../../lib/auth-api";
 
-const byName = <T extends { name: string }>(items: T[]) => [...items].sort((a, b) => a.name.localeCompare(b.name));
 
 const messageOf = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 
@@ -62,13 +61,13 @@ export function useRegistrationOptions() {
         masterDataApi.majorSubjects(),
       ]);
       if (requestId !== masterRequest.current) return;
-      setUniversities(byName(u));
-      setDistricts(byName(d));
-      setCourses(byName(c));
+      setUniversities(u);
+      setDistricts(d);
+      setCourses(c);
       setDegrees(deg);
       // Newest session first; inactive ones are not offered
-      setSessions(s.filter((item) => item.isActive !== false).sort((a, b) => b.name.localeCompare(a.name)));
-      setSubjects(byName(m.filter((item) => item.isActive !== false)));
+      setSessions(s.filter((item) => item.isActive !== false).reverse());
+      setSubjects(m.filter((item) => item.isActive !== false));
       if (!u.length || !d.length || !c.length || !deg.length || !s.length || !m.length) {
         setError("Registration setup is incomplete. Ask an administrator to add at least one university, district, internship course, academic session and major subject, then retry.");
       }
@@ -94,7 +93,7 @@ export function useRegistrationOptions() {
     setCollegesLoading(true);
     try {
       const list = await masterDataApi.colleges(Number(universityId), Number(districtId));
-      if (requestId === collegeRequest.current) setColleges(byName(list));
+      if (requestId === collegeRequest.current) setColleges(list);
     } catch (err) {
       if (requestId === collegeRequest.current) setCollegeError(messageOf(err, "Unable to load colleges."));
     } finally {

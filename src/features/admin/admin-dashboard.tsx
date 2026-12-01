@@ -16,7 +16,7 @@ import { AcademicSessionsSection, MajorSubjectsSection } from "./admin-reference
 import { adminFilterSource, StudentListPanel } from "./student-list-panel";
 import { StudentsSection } from "./admin-students";
 import { WhatsappSection } from "./admin-whatsapp";
-import { byName, describeError } from "./admin-ui";
+import { describeError } from "./admin-ui";
 import { AppShell } from "../../shared/components/app-shell";
 import { ConfirmHost } from "../../shared/components/confirm-dialog";
 
@@ -87,8 +87,8 @@ export function AdminDashboard({ name, accountRole, onLogout }: AdminDashboardPr
     setLoadError("");
     Promise.all([adminApi.universities(), adminApi.districts()])
       .then(([uni, dist]) => {
-        setUniversities(byName(uni));
-        setDistricts(byName(dist));
+        setUniversities(uni);
+        setDistricts(dist);
         setMastersLoaded(true);
       })
       .catch((err: unknown) => setLoadError(describeError(err).message));

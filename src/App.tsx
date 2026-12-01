@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { SignIn, type SignInView } from "./features/auth/auth";
-import { ToastViewport } from "./shared/components/toast";
+import { toast, ToastViewport } from "./shared/components/toast";
 import { clearSession, loadSession, type SessionRole, type StoredSession } from "./lib/session";
-import type { StudentDetails } from "./lib/auth-api";
+import { SESSION_EXPIRED_EVENT, type StudentDetails } from "./lib/auth-api";
 import { allowedReturn, homeFor, loginFor, paths } from "./lib/routes";
 import type { Theme } from "./types";
 import { screens } from "./lib/screens";
@@ -67,6 +67,21 @@ function AppRoutes() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("theme", theme);
   }, [theme]);
+
+  // Any protected call answered 401 (token expired or invalid): sign out and go to that role's login
+  useEffect(() => {
+    const expired = () => {
+      const role = loadSession()?.role ?? session?.role;
+      clearSession();
+      setSession(null);
+      setRegistrationSnapshot(undefined);
+      toast.error("Your session has expired. Please sign in again.");
+      navigate(role ? loginFor(role) : paths.login, { replace: true });
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, expired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expired);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.role]);
 
   const logout = () => {
     clearSession();

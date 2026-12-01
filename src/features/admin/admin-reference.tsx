@@ -192,7 +192,8 @@ const sessionConfig: NamedListConfig<AdminAcademicSession> = {
   update: adminApi.academicSession.update,
   remove: adminApi.academicSession.remove,
   // Newest first
-  sort: (items) => [...items].sort((a, b) => b.name.localeCompare(a.name)),
+  // The backend lists sessions A-Z (oldest first); the newest is shown first
+  sort: (items) => [...items].reverse(),
   checkName: (name) => {
     const match = SESSION_NAME.exec(name);
     if (!match) return "Use the format 2023-2027";
@@ -210,7 +211,8 @@ const subjectConfig: NamedListConfig<AdminMajorSubject> = {
   create: adminApi.majorSubject.create,
   update: adminApi.majorSubject.update,
   remove: adminApi.majorSubject.remove,
-  sort: (items) => [...items].sort((a, b) => a.name.localeCompare(b.name)),
+  // Received A-Z from the backend
+  sort: (items) => items,
 };
 
 export function AcademicSessionsSection() {

@@ -10,7 +10,6 @@ import { Input } from "../../shared/components/ui";
 import {
   ActiveBadge,
   AddButton,
-  byName,
   deleteConfirm,
   describeError,
   EmptyState,
@@ -59,7 +58,7 @@ export function CoursesSection() {
     setCourseError("");
     adminApi
       .courses()
-      .then((list) => request === latestCourses.current && setCourses(byName(list)))
+      .then((list) => request === latestCourses.current && setCourses(list))
       .catch((err: unknown) => request === latestCourses.current && setCourseError(describeError(err).message));
   }, [courseKey]);
 

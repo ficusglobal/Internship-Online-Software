@@ -7,7 +7,7 @@ import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { ErrorState } from "../../shared/components/error-state";
 import { Pagination } from "../../shared/components/pagination";
 import { TableSkeleton } from "../../shared/components/skeleton";
-import { byName, describeError, EmptyState, FormAlert, Loading, Panel, SearchInput } from "./admin-ui";
+import { describeError, EmptyState, FormAlert, Loading, Panel, SearchInput } from "./admin-ui";
 
 // Issued acceptance letters, searched by college and session (read-only: letters are issued after payment)
 export function LettersSection({ onOpenStudent }: { onOpenStudent: (studentId: string) => void }) {
@@ -28,8 +28,9 @@ export function LettersSection({ onOpenStudent }: { onOpenStudent: (studentId: s
   useEffect(() => {
     Promise.all([adminApi.colleges(), adminApi.academicSessions()])
       .then(([collegeList, sessionList]) => {
-        setColleges(byName(collegeList.filter((college) => college.code)));
-        setSessions([...sessionList].sort((a, b) => b.name.localeCompare(a.name)));
+        setColleges(collegeList.filter((college) => college.code));
+        // Sessions arrive oldest first; show the newest first
+        setSessions([...sessionList].reverse());
       })
       .catch((err: unknown) => setOptionsError(describeError(err).message));
   }, [optionsKey]);

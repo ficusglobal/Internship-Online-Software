@@ -10,7 +10,6 @@ import { Input } from "../../shared/components/ui";
 import {
   ActiveBadge,
   AddButton,
-  byName,
   deleteConfirm,
   describeError,
   EmptyState,
@@ -58,7 +57,7 @@ export function CollegesSection({ universities, districts }: MasterProps) {
     setColleges(null);
     adminApi
       .colleges({ universityId: optionalNumber(universityId), districtId: optionalNumber(districtId) })
-      .then((list) => request === latest.current && setColleges(byName(list)))
+      .then((list) => request === latest.current && setColleges(list))
       .catch((err: unknown) => request === latest.current && setListError(describeError(err).message));
   }, [universityId, districtId, reloadKey]);
 

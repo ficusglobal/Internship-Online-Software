@@ -36,7 +36,6 @@ export function requiredErrors(values: Record<string, string>, required: string[
   return errors;
 }
 
-export const byName = <T extends { name: string }>(items: T[]) => [...items].sort((a, b) => a.name.localeCompare(b.name));
 
 // Options for a DropdownSelector: an optional "" entry (e.g. "All colleges") first, then one per record
 export const optionsOf = <T extends { id: number | string }>(items: T[], label: (item: T) => string, empty?: string) => [
@@ -274,13 +273,14 @@ const STATUS_TONE: Record<string, string> = {
   PAID: "ok",
   APPROVED: "ok",
   REGISTERED: "warn",
+  PAYMENT_PENDING: "warn",
   PENDING: "warn",
   REJECTED: "bad",
   FAILED: "bad",
   CANCELLED: "bad",
 };
 
-const STATUS_LABEL: Record<string, string> = { REGISTERED: "Payment pending", IN_PROGRESS: "In progress" };
+const STATUS_LABEL: Record<string, string> = { REGISTERED: "Payment pending", PAYMENT_PENDING: "Payment pending", IN_PROGRESS: "In progress" };
 
 export function StatusBadge({ status }: { status?: string }) {
   if (!status) return <span className="admin-muted-text">—</span>;

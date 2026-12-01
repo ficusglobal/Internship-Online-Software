@@ -14,7 +14,6 @@ import {
   ActiveBadge,
   AddButton,
   Avatar,
-  byName,
   deleteConfirm,
   describeError,
   EmptyState,
@@ -62,7 +61,7 @@ export function WhatsappSection() {
   useEffect(() => {
     Promise.all([adminApi.colleges(), adminApi.batches()])
       .then(([collegeList, batchList]) => {
-        setColleges(byName(collegeList));
+        setColleges(collegeList);
         setBatches(batchList);
       })
       .catch((err: unknown) => setOptionsError(describeError(err).message));

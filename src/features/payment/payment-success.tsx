@@ -1,6 +1,6 @@
 import { ArrowRight, CheckCircle2, FileText, LoaderCircle, LogOut, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { acceptanceLetterApi, ApiError, authApi, type StudentDetails } from "../../lib/auth-api";
+import { acceptanceLetterApi, authApi, type StudentDetails } from "../../lib/auth-api";
 import { formatCurrency } from "../../lib/utils";
 import { BrandLogo } from "../../shared/components/brand-logo";
 import { DetailPills } from "../../shared/components/detail-pills";
@@ -44,7 +44,7 @@ export function PaymentSuccess({ details, authToken, onOpenLetter, onLogout, onR
       let registrationId = student.registrationId;
       if (!registrationId) registrationId = (await authApi.getStudentDetails(authToken)).registrationId;
       if (!registrationId) throw new Error("Your registration could not be found. Please try again.");
-      await generateWithRetry(registrationId, authToken);
+      await acceptanceLetterApi.generate(registrationId, authToken);
       onOpenLetter();
     } catch (err) {
       setError(err instanceof Error ? err.message : "The acceptance letter could not be generated.");
@@ -103,17 +103,4 @@ export function PaymentSuccess({ details, authToken, onOpenLetter, onLogout, onR
       </section>
     </main>
   );
-}
-
-// The backend answers 409 "Busy" (or a 500) when two letters are issued at the same moment: try once more
-async function generateWithRetry(registrationId: string, authToken?: string) {
-  try {
-    return await acceptanceLetterApi.generate(registrationId, authToken);
-  } catch (err) {
-    if (err instanceof ApiError && (err.status === 409 || err.status >= 500)) {
-      await new Promise((resolve) => window.setTimeout(resolve, 1000));
-      return acceptanceLetterApi.generate(registrationId, authToken);
-    }
-    throw err;
-  }
 }

@@ -369,9 +369,16 @@ export async function request<T>(
       ...init?.headers,
     },
   });
-  if (!response.ok) throw await toApiError(response);
+  if (!response.ok) {
+    // A protected call answered 401: the token is missing, expired or no longer valid -> back to login (API guide)
+    if (response.status === 401 && auth === true) window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+    throw await toApiError(response);
+  }
   return (await response.json().catch(() => null)) as T;
 }
+
+// Fired when a call that sent a token is answered 401; App listens and signs the user out
+export const SESSION_EXPIRED_EVENT = "ficus:session-expired";
 
 // For endpoints that return a file (e.g. the consent letter) instead of JSON
 export async function requestBlob(path: string, auth: boolean | string = true): Promise<Blob> {
@@ -491,12 +498,21 @@ export const acceptanceLetterApi = {
       undefined,
       authToken ?? true,
     ),
-  generate: (registrationId: string, authToken?: string) =>
-    request<AcceptanceLetter>(
-      `/acceptance-letters/registrations/${encodeURIComponent(registrationId)}`,
-      { method: "POST" },
-      authToken ?? true,
-    ),
+  // Creates the letter the first time and returns the same one afterwards. Two letters issued at the same moment
+  // answer 409 "Busy" (or 500): the call is retried once after a second, as the API guide says.
+  generate: async (registrationId: string, authToken?: string): Promise<AcceptanceLetter> => {
+    const call = () =>
+      request<AcceptanceLetter>(`/acceptance-letters/registrations/${encodeURIComponent(registrationId)}`, { method: "POST" }, authToken ?? true);
+    try {
+      return await call();
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 409 || err.status >= 500)) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        return call();
+      }
+      throw err;
+    }
+  },
   // Owner student, the registering cafe or an admin; 404 until the letter is issued
   getByRegistration: (registrationId: string, authToken?: string) =>
     request<AcceptanceLetter>(

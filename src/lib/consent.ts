@@ -1,8 +1,8 @@
 import type { ConsentSummary } from "./auth-api";
 
-// Mirrors the backend rules (FileStorageService): PDF, JPG or PNG, at most 5 MB (app.upload.max-size-mb),
+// Mirrors the backend rules (FileStorageService): PDF, JPG or PNG, at most 1 MB (API guide),
 // with the type decided by the file's first bytes rather than its name. The backend checks again.
-export const CONSENT_MAX_MB = 5;
+export const CONSENT_MAX_MB = 1;
 export const CONSENT_ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
 
 const SIGNATURES: number[][] = [
