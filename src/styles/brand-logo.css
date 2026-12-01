@@ -97,3 +97,11 @@
     display: none;
   }
 }
+
+/* The logo image (transparent PNG), so it sits on any background */
+.brand-logo-img {
+  display: block;
+  flex: none;
+  width: calc(var(--globe) * 1.1);
+  height: auto;
+}

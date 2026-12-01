@@ -1,4 +1,4 @@
-import { Globe2 } from "lucide-react";
+import logoUrl from "../../assets/ficus_logo.png";
 import { cn } from "../../lib/utils";
 import "../../styles/brand-logo.css";
 
@@ -12,17 +12,12 @@ interface BrandLogoProps {
   className?: string;
 }
 
-// The Ficus Global logo, drawn like the one on the acceptance letter: a blue globe in front of a green leaf-disc,
-// the blue wordmark and (optionally) the orange tagline strip. Pure CSS and an icon, so it is sharp at any size.
+// The Ficus Global logo: the logo image (src/assets/ficus_logo.png), the blue wordmark and (optionally) the orange
+// tagline strip, as on the acceptance letter.
 export function BrandLogo({ size = "sm", tagline = false, light = false, className }: BrandLogoProps) {
   return (
     <span className={cn("brand-logo", `is-${size}`, light && "is-light", className)}>
-      <span className="brand-logo-globe" aria-hidden="true">
-        <span className="brand-logo-leaf" />
-        <span className="brand-logo-disc">
-          <Globe2 strokeWidth={1.7} />
-        </span>
-      </span>
+      <img className="brand-logo-img" src={logoUrl} alt="" />
       <span className="brand-logo-text">
         <b>Ficus Global</b>
         {tagline && <small>Technology | Innovation | Solution</small>}

@@ -1,4 +1,4 @@
-import { Globe, Globe2, Mail, MapPin, Phone } from "lucide-react";
+import { Globe, Mail, MapPin, Phone } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import { forwardRef, memo, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -12,6 +12,7 @@ import {
   type LetterDetails,
 } from "../../lib/acceptance-letter";
 import "../../styles/acceptance-letter-format.css";
+import logoUrl from "../../assets/ficus_logo.png";
 import signatureUrl from "../../assets/signature.png";
 import stampUrl from "../../assets/stamp.png";
 
@@ -93,10 +94,7 @@ export const AcceptanceLetterDocument = memo(forwardRef<HTMLDivElement, Acceptan
             {page === "letter" && (
             <section className="fg-letter" data-letter-page style={{ backgroundImage: letterBackground }}>
               <header className="fg-letter-brand">
-                <span className="fg-letter-globe">
-                  <span className="fg-letter-globe-leaf" />
-                  <span className="fg-letter-globe-icon"><Globe2 size={46} strokeWidth={1.6} /></span>
-                </span>
+                <img className="fg-letter-logo" src={logoUrl} alt="Ficus Global logo" />
                 <span>
                   <b>Ficus Global</b>
                   <small>Technology | Innovation | Solution</small>
@@ -167,10 +165,7 @@ export const AcceptanceLetterDocument = memo(forwardRef<HTMLDivElement, Acceptan
             <section className="fg-certificate" data-letter-page style={{ backgroundImage: certificateBackground }}>
               <p className="fg-cert-reg">Reg-No- UDYAM-JH-00026417</p>
               <div className="fg-cert-brand">
-                <span className="fg-letter-globe">
-                  <span className="fg-letter-globe-leaf" />
-                  <span className="fg-letter-globe-icon"><Globe2 size={34} strokeWidth={1.6} /></span>
-                </span>
+                <img className="fg-letter-logo is-small" src={logoUrl} alt="Ficus Global logo" />
                 <span>
                   <span className="fg-cert-logo-text">Ficus Global</span>
                   <span className="fg-cert-tagline">Technology | Innovation | Solution</span>
