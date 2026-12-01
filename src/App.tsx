@@ -13,6 +13,7 @@ import { WhatsappFab } from "./shared/components/whatsapp-fab";
 // Sign-in stays eager: it is the first screen everyone sees.
 const AdminDashboard = lazy(screens.admin);
 const AcceptanceLetter = lazy(screens.letter);
+const PaymentSuccess = lazy(screens.paymentSuccess);
 const StudentHome = lazy(screens.studentHome);
 const CyberCafeWorkspace = lazy(screens.cyberCafe);
 const AcceptanceLetterVerification = lazy(screens.verification);
@@ -91,7 +92,7 @@ function AppRoutes() {
           const from = (location.state as LocationState | null)?.from;
           // A new registration goes straight to the letter; a sign-in returns to where the user was headed
           const target =
-            next.role === "student" && registration ? paths.studentLetter : allowedReturn(next.role, from) ?? homeFor(next.role);
+            next.role === "student" && registration ? paths.studentPaymentSuccess : allowedReturn(next.role, from) ?? homeFor(next.role);
           navigate(target, { replace: true });
         }}
       />
@@ -116,6 +117,7 @@ function AppRoutes() {
             and /verify-letter/:code, the address the backend's verificationUrl uses */}
         <Route path={paths.verifyBase} element={<Verification theme={theme} setTheme={setTheme} />} />
         <Route path={`${paths.verifyBase}/:code`} element={<Verification theme={theme} setTheme={setTheme} />} />
+        <Route path="/verify-letter" element={<Verification theme={theme} setTheme={setTheme} />} />
         <Route path="/verify-letter/:code" element={<Verification theme={theme} setTheme={setTheme} />} />
 
         <Route
@@ -123,6 +125,14 @@ function AppRoutes() {
           element={
             <RequireRole session={session} role="student">
               <StudentHome name={name || "Student"} onOpenLetter={() => navigate(paths.studentLetter)} onLogout={logout} />
+            </RequireRole>
+          }
+        />
+        <Route
+          path={paths.studentPaymentSuccess}
+          element={
+            <RequireRole session={session} role="student">
+              <PaymentSuccess details={registrationSnapshot} onOpenLetter={() => navigate(paths.studentLetter)} onLogout={logout} />
             </RequireRole>
           }
         />

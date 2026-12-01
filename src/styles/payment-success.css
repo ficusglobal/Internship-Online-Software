@@ -1,0 +1,124 @@
+/* Page shown after a successful payment (features/payment/payment-success.tsx) */
+
+.pay-success-page {
+  min-height: 100vh;
+  background:
+    radial-gradient(48rem 24rem at 100% -4%, color-mix(in srgb, #16a34a 14%, transparent), transparent 70%),
+    radial-gradient(40rem 22rem at -6% 20%, color-mix(in srgb, var(--purple) 12%, transparent), transparent 70%),
+    var(--bg);
+  color: var(--text);
+}
+
+.pay-success-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.pay-success-card {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  width: min(36rem, calc(100% - 32px));
+  margin: 40px auto;
+  padding: 36px 28px 30px;
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: 0 40px 80px -48px rgba(40, 30, 120, 0.5);
+  text-align: center;
+  animation: pay-rise 0.5s ease both;
+}
+
+@keyframes pay-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+.pay-success-check {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #4ade80, #16a34a);
+  color: #fff;
+  box-shadow: 0 0 0 10px rgba(22, 163, 74, 0.14), 0 18px 34px -14px rgba(22, 163, 74, 0.8);
+  animation: pay-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) 0.15s both;
+}
+
+@keyframes pay-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+.pay-success-card h1 {
+  margin: 6px 0 0;
+  font-size: 1.8rem;
+  letter-spacing: -0.03em;
+}
+
+.pay-success-card p {
+  margin: 0;
+  max-width: 28rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.pay-success-hindi {
+  font-size: 0.92rem;
+}
+
+.pay-success-pills {
+  width: 100%;
+  margin-top: 8px;
+  text-align: left;
+}
+
+.pay-success-error {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #f5c2c7;
+  border-radius: 12px;
+  background: #fdecee;
+  color: #b42318 !important;
+  font-size: 0.88rem;
+}
+
+.pay-success-action.button {
+  width: 100%;
+  min-height: 3.2rem;
+  margin-top: 10px;
+  gap: 10px;
+  border-radius: 14px;
+  font-size: 1rem;
+  background: linear-gradient(135deg, #6a4df0, #4f35c9);
+  box-shadow: 0 16px 30px -14px rgba(79, 53, 201, 0.85);
+}
+
+.pay-success-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--purple);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pay-success-card,
+  .pay-success-check {
+    animation: none;
+  }
+}

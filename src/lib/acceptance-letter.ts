@@ -26,11 +26,24 @@ export function buildLetterNumber(details: LetterDetails): string {
   return details.letterNumber || PENDING_LETTER_NUMBER;
 }
 
+// Hosts a backend can print into verificationUrl when its frontend address is not configured: a scan would go nowhere
+const PLACEHOLDER_HOSTS = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|(.+\.)?(example\.(com|org|net)|yourdomain\.[a-z.]+|your-domain\.[a-z.]+))$/i;
+
 // The address the QR code opens. The backend sends the full address with each letter (verificationUrl) and it is
-// used as given; only when just the code is known is it built from this site's own verification page.
+// drawn exactly as given. It is rebuilt from the verification code on this site's own page only when the address is
+// missing, does not carry the code, or points at a placeholder or local host (which a phone could never open).
 export function verificationUrl(details: LetterDetails): string {
-  if (details.verificationUrl) return details.verificationUrl;
-  return details.verificationCode ? `${window.location.origin}${paths.verifyLetter(details.verificationCode)}` : "";
+  const { verificationUrl: given, verificationCode: code } = details;
+  if (given && (!code || given.includes(code))) {
+    try {
+      const host = new URL(given).hostname;
+      const sameSite = host === window.location.hostname;
+      if (sameSite || !PLACEHOLDER_HOSTS.test(host)) return given;
+    } catch {
+      // Not a full address: fall through and build it
+    }
+  }
+  return code ? `${window.location.origin}${paths.verifyLetter(code)}` : "";
 }
 
 // DD.MM.YYYY, as printed on the completion certificate. Accepts "YYYY-MM-DD" or an ISO timestamp.

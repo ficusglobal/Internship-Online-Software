@@ -20,7 +20,9 @@ import { Skeleton } from "../../shared/components/skeleton";
 import { toast } from "../../shared/components/toast";
 import { Input, PasswordInput } from "../../shared/components/ui";
 import { ConsentUpload } from "../consent/consent-upload";
+import { photoApi } from "../../lib/auth-api";
 import { PhotoUpload } from "../photo/photo-upload";
+import { PhotoPicker } from "../photo/photo-picker";
 import { EmailOtp } from "./email-otp";
 import { clearDraft, loadDraft, saveDraft, type RegistrationDraft } from "./registration-draft";
 import { RegistrationStepper, type StepInfo } from "./registration-stepper";
@@ -231,6 +233,10 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
   const [registrationError, setRegistrationError] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [busy, setBusy] = useState(false);
+  // A profile picture chosen in the Details step; it is uploaded as soon as the account exists
+  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
+  // Bumped after that upload, so the photo box of the last step shows it
+  const [photoVersion, setPhotoVersion] = useState(0);
   // True while the email is being checked before a code is sent
   const [emailChecking, setEmailChecking] = useState(false);
   // Set when the backend says this email already has an account (shown under the field with a Sign in link)
@@ -269,6 +275,21 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
     const { password: _password, confirmPassword: _confirm, termsAccepted: _terms, ...safe } = values;
     saveDraft(scope, { values: safe, step, reached, session, emailProof, payment });
   }, [scope, values, step, reached, session, emailProof, payment, hasProgress]);
+
+  // Uploads the chosen profile picture once the account and its registration id exist (the student's own token,
+  // also for a cyber cafe, which registers on the student's behalf)
+  useEffect(() => {
+    if (!pendingPhoto || !session?.registrationId) return;
+    const file = pendingPhoto;
+    setPendingPhoto(null);
+    photoApi
+      .upload(session.registrationId, file, session.response.token)
+      .then(() => {
+        setPhotoVersion((version) => version + 1);
+        toast.success("Profile picture uploaded. / प्रोफ़ाइल फोटो अपलोड हो गई।");
+      })
+      .catch((error: unknown) => toast.error(`${error instanceof Error ? error.message : "The photo could not be uploaded."} You can add it again below.`));
+  }, [pendingPhoto, session]);
 
   // The consent letter is stored against the registration, whose id comes from /student/me
   const resolveRegistrationId = async (current: RegistrationSession) => {
@@ -787,6 +808,9 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                   {message("fatherName")}
                 </div>
                 <div className="reg-field is-wide">
+                  <PhotoPicker value={pendingPhoto} onChange={setPendingPhoto} />
+                </div>
+                <div className="reg-field is-wide">
                   <span className="reg-label" id="reg-gender-label">Gender / लिंग</span>
                   <div className="reg-segment" role="radiogroup" aria-labelledby="reg-gender-label">
                     {genderOptions.map((option) => (
@@ -1116,7 +1140,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                   <small lang="hi">पासपोर्ट साइज़ फोटो जोड़ें। यह स्वीकृति पत्र पर छपेगी और QR स्कैन करने पर कॉलेज को दिखेगी।</small>
                 </p>
                 {session?.registrationId ? (
-                  <PhotoUpload registrationId={session.registrationId} authToken={session.response.token} />
+                  <PhotoUpload registrationId={session.registrationId} authToken={session.response.token} refreshSignal={photoVersion} />
                 ) : (
                   <p className="registration-status" role="status">
                     <LoaderCircle className="spin" size={16} /> Loading your registration…

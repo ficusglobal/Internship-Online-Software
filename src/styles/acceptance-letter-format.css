@@ -418,3 +418,17 @@
   height: 100%;
   object-fit: cover;
 }
+
+/* The verification code printed under the QR code (also what the verify page asks for when typed by hand) */
+.fg-letter-qr .fg-letter-code {
+  display: block;
+  max-width: 150px;
+  margin-top: 2px;
+  font-family: "Courier New", monospace;
+  font-size: 7px;
+  line-height: 1.25;
+  letter-spacing: 0;
+  color: #333;
+  overflow-wrap: anywhere;
+  text-align: center;
+}

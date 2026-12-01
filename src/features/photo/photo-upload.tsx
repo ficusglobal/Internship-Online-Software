@@ -12,11 +12,13 @@ interface PhotoUploadProps {
   // Token of the student (a cyber cafe passes the registered student's token); defaults to the session
   authToken?: string;
   onChange?: (status: PhotoStatus) => void;
+  // Changes when the photo was uploaded by someone else (e.g. the registration form): the status is read again
+  refreshSignal?: number;
 }
 
 // Optional student photo (shown on the acceptance letter and in the lists). Payment never waits for it.
 // The photo is resized in the browser first (see lib/photo.ts). After the letter is issued only an admin can change it.
-export function PhotoUpload({ registrationId, authToken, onChange }: PhotoUploadProps) {
+export function PhotoUpload({ registrationId, authToken, onChange, refreshSignal = 0 }: PhotoUploadProps) {
   const [status, setStatus] = useState<PhotoStatus | null>(null);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
@@ -42,7 +44,7 @@ export function PhotoUpload({ registrationId, authToken, onChange }: PhotoUpload
     return () => {
       active = false;
     };
-  }, [registrationId, authToken, reloadKey]);
+  }, [registrationId, authToken, reloadKey, refreshSignal]);
 
   useEffect(
     () => () => {

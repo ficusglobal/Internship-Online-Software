@@ -13,6 +13,8 @@ export const paths = {
   cafeRegister: "/cyber-cafe/register",
   studentHome: "/student",
   studentLetter: "/student/acceptance-letter",
+  // Shown right after a registration is paid: the button there generates / opens the acceptance letter
+  studentPaymentSuccess: "/student/payment-success",
   // Public QR verification page; the QR code printed on every letter points here
   verifyBase: "/student/verify/acceptance-letter",
   verifyLetter: (code: string) => `/student/verify/acceptance-letter/${encodeURIComponent(code)}`,

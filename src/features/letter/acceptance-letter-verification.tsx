@@ -68,20 +68,44 @@ const present = (items: DetailPillProps[]) => items.filter((item) => item.value 
 // The backend returns photoUrl as a path from the server root ("/api/public/…")
 const photoSrc = (photoUrl: string) => `${API_BASE_URL.replace(/\/api\/?$/, "")}${photoUrl}`;
 
+// A code from the address bar or pasted by hand: surrounding spaces are dropped, and a whole verification address
+// (what the QR code contains) is reduced to its last part, the code
+export function cleanCode(value: string): string {
+  const text = decodeSafely(value).trim();
+  if (/^https?:\/\//i.test(text)) {
+    try {
+      const parts = new URL(text).pathname.split("/").filter(Boolean);
+      return parts[parts.length - 1] ?? "";
+    } catch {
+      return text;
+    }
+  }
+  return text.replace(/[/?#].*$/, "");
+}
+
+function decodeSafely(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 function LookupForm() {
   const navigate = useNavigate();
   const [value, setValue] = useState("");
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (value.trim()) navigate(paths.verifyLetter(value.trim()));
+    const clean = cleanCode(value);
+    if (clean) navigate(paths.verifyLetter(clean));
   };
   return (
     <form className="verify-lookup" onSubmit={submit}>
       <label className="verify-lookup-field">
         <Search size={16} />
-        <input value={value} onChange={(event) => setValue(event.target.value)} placeholder="Verification code from the QR code" aria-label="Verification code" />
+        <input value={value} onChange={(event) => setValue(event.target.value)} placeholder="Verification code (or the whole address from the QR code)" aria-label="Verification code" />
       </label>
-      <button type="submit" className="button" disabled={!value.trim()}>
+      <button type="submit" className="button" disabled={!cleanCode(value)}>
         Verify
       </button>
     </form>
@@ -90,7 +114,8 @@ function LookupForm() {
 
 // The page a letter's QR code opens (public, no login): says whether the letter is genuine and shows the
 // student's card. GET /public/acceptance-letters/verify/{code}: 200 valid / not active, 404 unknown code.
-export function AcceptanceLetterVerification({ code, theme, setTheme }: AcceptanceLetterVerificationProps) {
+export function AcceptanceLetterVerification({ code: rawCode, theme, setTheme }: AcceptanceLetterVerificationProps) {
+  const code = cleanCode(rawCode);
   const [result, setResult] = useState<Result>({ status: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
 

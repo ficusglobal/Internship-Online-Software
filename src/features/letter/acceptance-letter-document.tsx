@@ -144,6 +144,7 @@ export const AcceptanceLetterDocument = memo(forwardRef<HTMLDivElement, Acceptan
                   <div className="fg-letter-qr">
                     <QRCodeCanvas value={verificationUrl(details)} size={104} level="M" marginSize={1} />
                     <small>Scan to verify</small>
+                    {details.verificationCode && <small className="fg-letter-code">Code: {details.verificationCode}</small>}
                   </div>
                 )}
               </div>

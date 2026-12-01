@@ -4,6 +4,7 @@
 
 export const screens = {
   admin: () => import("../features/admin/admin-dashboard").then((m) => ({ default: m.AdminDashboard })),
+  paymentSuccess: () => import("../features/payment/payment-success").then((m) => ({ default: m.PaymentSuccess })),
   letter: () => import("../features/letter/acceptance-letter").then((m) => ({ default: m.AcceptanceLetter })),
   studentHome: () => import("../features/student/student-home").then((m) => ({ default: m.StudentHome })),
   cyberCafe: () => import("../features/cyber-cafe/cyber-cafe-workspace").then((m) => ({ default: m.CyberCafeWorkspace })),

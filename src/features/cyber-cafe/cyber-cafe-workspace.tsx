@@ -2,6 +2,7 @@ import { ClipboardPlus, Plus, Users } from "lucide-react";
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { AcceptanceLetter } from "../letter/acceptance-letter";
+import { PaymentSuccess } from "../payment/payment-success";
 import { StudentRegistrationForm } from "../registration/student-registration-form";
 import { StudentListPanel, publicFilterSource } from "../admin/student-list-panel";
 import { SummaryCards } from "../admin/admin-ui";
@@ -39,6 +40,8 @@ interface CyberCafeWorkspaceProps {
 interface RegisteredStudent {
   token: string;
   snapshot: Partial<StudentDetails>;
+  // False until the "Generate / View acceptance letter" button of the payment page is used
+  letterOpened: boolean;
 }
 
 // Signed-in cyber cafe: the same layout as the admin panel. The sidebar opens the list of the students this
@@ -52,6 +55,23 @@ export function CyberCafeWorkspace({ name, section, studentId, onNavigate, onLog
 
   const current = (Object.keys(SECTION_PATH) as CafeSection[]).find((key) => SECTION_PATH[key] === section);
   if (!current || (studentId !== undefined && current !== "students")) return <Navigate to={paths.cafeSection(SECTION_PATH.students)} replace />;
+
+  // Right after the payment: a page with the button that generates the letter, then the letter itself
+  if (registered && !registered.letterOpened) {
+    return (
+      <PaymentSuccess
+        details={registered.snapshot}
+        authToken={registered.token}
+        onOpenLetter={() => setRegistered({ ...registered, letterOpened: true })}
+        onLogout={onLogout}
+        onRegisterAnother={() => {
+          setRegistered(null);
+          setFormKey((key) => key + 1);
+          onNavigate(paths.cafeSection(SECTION_PATH.registration));
+        }}
+      />
+    );
+  }
 
   if (registered) {
     return (
@@ -108,7 +128,7 @@ export function CyberCafeWorkspace({ name, section, studentId, onNavigate, onLog
             onComplete={(response, message, snapshot) => {
               toast.success(message);
               setListVersion((version) => version + 1);
-              setRegistered({ token: response.token, snapshot });
+              setRegistered({ token: response.token, snapshot, letterOpened: false });
             }}
           />
         </section>
