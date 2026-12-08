@@ -75,8 +75,9 @@ export function useAdminForm<T extends Record<string, string>>(initial: T) {
 
   const reset = () => load(initial);
 
-  // Runs one save: shows errors inline and in a toast, and resets the form on success
-  const save = async (validation: FieldErrors, action: () => Promise<unknown>, successMessage: string, onSuccess?: () => void) => {
+  // Runs one save: shows errors inline and in a toast, and resets the form on success.
+  // `fieldsOf` names the field of an error the backend reports only as a message (e.g. a 409 duplicate).
+  const save = async (validation: FieldErrors, action: () => Promise<unknown>, successMessage: string, onSuccess?: () => void, fieldsOf?: (error: unknown) => FieldErrors) => {
     setFormError("");
     setFields(validation);
     if (Object.keys(validation).length > 0) {
@@ -92,7 +93,7 @@ export function useAdminForm<T extends Record<string, string>>(initial: T) {
       onSuccess?.();
     } catch (err) {
       const { message, fields: serverFields } = describeError(err);
-      setFields(serverFields);
+      setFields({ ...fieldsOf?.(err), ...serverFields });
       setFormError(message);
       toast.error(message);
     } finally {
@@ -275,6 +276,7 @@ const STATUS_TONE: Record<string, string> = {
   REGISTERED: "warn",
   PAYMENT_PENDING: "warn",
   PENDING: "warn",
+  NOT_APPROVED: "bad",
   REJECTED: "bad",
   FAILED: "bad",
   CANCELLED: "bad",

@@ -1,19 +1,14 @@
 /* Site navigation (features/auth/site-nav.tsx): brand, public pages, role menu, theme, Student login / registration. */
 
-/* The contact strip above the header; the page offset below the fixed header includes it */
-:root {
-  --site-strip: 2.25rem;
-}
-
 body .auth-page {
-  --auth-header-height: calc(4rem + var(--site-strip));
+  --auth-header-height: 4rem;
 }
 
 .site-nav {
   position: fixed;
   inset: 0 0 auto;
   z-index: 100;
-  height: calc(4rem + var(--site-strip));
+  height: 4rem;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter: saturate(170%) blur(14px);
@@ -358,88 +353,6 @@ body .auth-page {
 
   .site-button {
     padding: 0 12px;
-  }
-}
-
-/* ---------------------------------------------------------------- contact strip */
-
-.site-strip {
-  height: var(--site-strip);
-  background: var(--purple);
-  color: #fff;
-  font-size: 0.8rem;
-}
-
-.site-strip-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 24px;
-  width: min(76rem, 100%);
-  height: 100%;
-  margin: 0 auto;
-  padding: 0 24px;
-  box-sizing: border-box;
-  overflow-x: auto;
-  white-space: nowrap;
-  scrollbar-width: none;
-}
-
-.site-strip-inner::-webkit-scrollbar {
-  display: none;
-}
-
-.site-strip a,
-.site-strip span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  color: inherit;
-  text-decoration: none;
-}
-
-.site-strip a:hover {
-  text-decoration: underline;
-}
-
-.site-strip svg {
-  flex: none;
-  opacity: 0.9;
-}
-
-[data-theme="dark"] .site-strip {
-  background: color-mix(in srgb, var(--purple) 55%, #11131c);
-}
-
-@media (max-width: 640px) {
-  :root {
-    --site-strip: 2rem;
-  }
-  .site-strip {
-    font-size: 0.72rem;
-  }
-  .site-strip-inner {
-    padding: 0 14px;
-    gap: 6px 16px;
-  }
-}
-
-.site-strip-group {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: 8px 24px;
-}
-
-.site-strip-address {
-  margin-left: auto;
-  text-align: right;
-}
-
-@media (max-width: 640px) {
-  .site-strip-inner {
-    gap: 16px;
   }
 }
 

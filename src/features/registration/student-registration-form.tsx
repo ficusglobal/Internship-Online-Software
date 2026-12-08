@@ -8,6 +8,7 @@ import {
   type AuthResponse,
   type ConsentSummary,
   type EmailVerificationResult,
+  type InternshipBatch,
   type StudentDetails,
 } from "../../lib/auth-api";
 import { consentReady } from "../../lib/consent";
@@ -22,13 +23,13 @@ import { Input, PasswordInput } from "../../shared/components/ui";
 import { ConsentUpload } from "../consent/consent-upload";
 import { photoApi } from "../../lib/auth-api";
 import { PhotoUpload } from "../photo/photo-upload";
-import { PhotoPicker } from "../photo/photo-picker";
 import { EmailOtp } from "./email-otp";
 import { clearDraft, loadDraft, saveDraft, type RegistrationDraft } from "./registration-draft";
 import { RegistrationStepper, type StepInfo } from "./registration-stepper";
 import { useMobileAvailability, MOBILE_PATTERN } from "./use-mobile-availability";
 import { useRegistrationOptions } from "./use-registration-options";
 import "../../styles/registration-flow.css";
+import { COURSE_LABEL, COURSE_LABEL_BILINGUAL } from "../../constants/labels";
 import "../../styles/registration-polish.css";
 
 interface RegistrationValues {
@@ -177,6 +178,9 @@ interface EmailProof {
 interface RegistrationSession {
   response: AuthResponse;
   registrationId?: string;
+  // The batch the account was created in. The public list drops a batch that closes or fills up, so the fee to pay
+  // must not depend on it.
+  batch?: InternshipBatch;
 }
 
 interface StudentRegistrationFormProps {
@@ -233,10 +237,6 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
   const [registrationError, setRegistrationError] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [busy, setBusy] = useState(false);
-  // A profile picture chosen in the Details step; it is uploaded as soon as the account exists
-  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
-  // Bumped after that upload, so the photo box of the last step shows it
-  const [photoVersion, setPhotoVersion] = useState(0);
   // True while the email is being checked before a code is sent
   const [emailChecking, setEmailChecking] = useState(false);
   // Set when the backend says this email already has an account (shown under the field with a Sign in link)
@@ -258,7 +258,12 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
     if (!draft) return;
     toast.success("Welcome back. Your saved progress was restored. / आपकी सहेजी हुई जानकारी वापस आ गई।");
     void options.loadColleges(values.universityId, values.districtId);
-    void options.loadBatches(values.courseId);
+    void options.loadBatches(values.courseId).then((list) => {
+      // The batch chosen before the reload closed or filled up meanwhile
+      if (!list || draft.session || !values.batchId || list.some((item) => String(item.id) === values.batchId)) return;
+      setFieldValue("batchId", "");
+      toast.error("The batch you chose is no longer open. Please choose another batch. / चुना गया बैच अब खुला नहीं है।");
+    });
     void options.loadDegreeOptions(values.degree);
     if (draft.session && !draft.session.registrationId) void resolveRegistrationId(draft.session);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -275,21 +280,6 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
     const { password: _password, confirmPassword: _confirm, termsAccepted: _terms, ...safe } = values;
     saveDraft(scope, { values: safe, step, reached, session, emailProof, payment });
   }, [scope, values, step, reached, session, emailProof, payment, hasProgress]);
-
-  // Uploads the chosen profile picture once the account and its registration id exist (the student's own token,
-  // also for a cyber cafe, which registers on the student's behalf)
-  useEffect(() => {
-    if (!pendingPhoto || !session?.registrationId) return;
-    const file = pendingPhoto;
-    setPendingPhoto(null);
-    photoApi
-      .upload(session.registrationId, file, session.response.token)
-      .then(() => {
-        setPhotoVersion((version) => version + 1);
-        toast.success("Profile picture uploaded. / प्रोफ़ाइल फोटो अपलोड हो गई।");
-      })
-      .catch((error: unknown) => toast.error(`${error instanceof Error ? error.message : "The photo could not be uploaded."} You can add it again below.`));
-  }, [pendingPhoto, session]);
 
   // The consent letter is stored against the registration, whose id comes from /student/me
   const resolveRegistrationId = async (current: RegistrationSession) => {
@@ -313,7 +303,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
         const selectedDistrict = options.districts.find((item) => String(item.id) === values.districtId);
         const selectedCollege = options.colleges.find((item) => String(item.id) === values.collegeId);
         const selectedCourse = options.courses.find((item) => String(item.id) === values.courseId);
-        const selectedBatch = options.batches.find((item) => String(item.id) === values.batchId);
+        const selectedBatch = session?.batch ?? options.batches.find((item) => String(item.id) === values.batchId);
         const selectedDegree = options.degrees.find((item) => item.code === values.degree);
         const selectedDepartment = options.departments.find((item) => item.code === values.department);
         const selectedSession = options.sessions.find((item) => String(item.id) === values.academicSessionId);
@@ -321,6 +311,8 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
         // What is shown and stored for the department: its label, or the typed name for "Others"
         const departmentName = isOthersDepartment(values.department) ? values.departmentOther.trim() : selectedDepartment?.label ?? values.department;
         const fee = Number(selectedBatch?.fee ?? 0);
+        // Only a batch known to be free skips the payment; an unknown fee is charged as the backend's order says
+        const freeBatch = selectedBatch !== undefined && fee === 0;
         const locked = Boolean(session);
 
         // The errors of the current values, computed here (not by Formik, whose validation can run on the values from just
@@ -477,7 +469,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
             );
             // The email token is single-use, so it is spent now
             setEmailProof(null);
-            const created: RegistrationSession = { response, registrationId: response.registrationId };
+            const created: RegistrationSession = { response, registrationId: response.registrationId, batch: selectedBatch };
             setSession(created);
             goTo(PAY);
             if (!created.registrationId) void resolveRegistrationId(created);
@@ -485,7 +477,12 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
             const text = error instanceof Error ? error.message : "Unable to create the account.";
             setSubmitError(text);
             toast.error(text);
-            if (error instanceof ApiError) {
+            // 400 about the batch (closed, not open yet, full): back to its dropdown, reloaded, to pick another one
+            if (error instanceof ApiError && error.status === 400 && !Object.keys(error.fieldErrors).length && /\bbatch\b/i.test(text)) {
+              goTo(DETAILS);
+              setServerError("batchId", text);
+              void options.loadBatches(values.courseId);
+            } else if (error instanceof ApiError && error.status !== 403) {
               // Field errors from the server go back to the step that has the field
               const fieldErrors = Object.entries(error.fieldErrors).filter(([field]) => STEP_OF_FIELD[field] !== undefined);
               fieldErrors.forEach(([field, errorText]) => setServerError(field as Field, errorText));
@@ -510,7 +507,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
           setSubmitError("");
           try {
             let paid = payment;
-            if (!paid && fee > 0) {
+            if (!paid && !freeBatch) {
               try {
                 const info = describePayment({
                     fullName: values.fullName,
@@ -564,8 +561,10 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
               courseName: selectedCourse?.name,
               courseCode: selectedCourse?.code,
               batchName: selectedBatch?.batchName,
-              fee,
+              fee: selectedBatch ? fee : undefined,
               paymentStatus: paid ? "PAID" : "NOT REQUIRED",
+              // The payment check marks the registration ENROLLED on the backend
+              registrationStatus: paid ? "ENROLLED" : undefined,
               paymentId: paid?.paymentId,
               registrationId,
               registrationDate: new Date().toISOString(),
@@ -634,7 +633,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
         };
 
         const backDisabled = busy || step === VERIFY || step === PAY;
-        const nextLabel = step === REVIEW ? "Create account" : step === PAY ? (payment || !fee ? "Complete registration" : `Pay ${formatFee(fee)}`) : "Save & continue";
+        const nextLabel = step === REVIEW ? "Create account" : step === PAY ? (payment || freeBatch ? "Complete registration" : selectedBatch ? `Pay ${formatFee(fee)}` : "Pay now") : "Save & continue";
         const nextDisabled = busy || (step === PAY && (!session?.registrationId || !consentReady(consent))) || options.loading || (step <= ACADEMIC && Boolean(options.error));
 
         // ---- the contents of each step
@@ -808,9 +807,6 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                   {message("fatherName")}
                 </div>
                 <div className="reg-field is-wide">
-                  <PhotoPicker value={pendingPhoto} onChange={setPendingPhoto} />
-                </div>
-                <div className="reg-field is-wide">
                   <span className="reg-label" id="reg-gender-label">Gender / लिंग</span>
                   <div className="reg-segment" role="radiogroup" aria-labelledby="reg-gender-label">
                     {genderOptions.map((option) => (
@@ -894,9 +890,9 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                   {options.collegeError ? <small className="field-error">{options.collegeError}</small> : message("collegeId")}
                 </div>
                 <div className="reg-field">
-                  <label>Internship course / इंटर्नशिप कोर्स</label>
+                  <label>{COURSE_LABEL_BILINGUAL}</label>
                   <Pick
-                    ariaLabel="Internship course"
+                    ariaLabel={COURSE_LABEL}
                     value={values.courseId}
                     onValueChange={(value) => {
                       setFieldValue("courseId", value);
@@ -906,7 +902,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                     onBlur={() => setFieldTouched("courseId", true)}
                     disabled={options.loading || !options.courses.length}
                     options={options.courses.map((item) => ({ value: String(item.id), label: item.name }))}
-                    placeholder="Select course / कोर्स चुनें"
+                    placeholder={`Select ${COURSE_LABEL} / प्रस्तावित कोर्स चुनें`}
                   />
                   {message("courseId")}
                 </div>
@@ -915,29 +911,31 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                   <Pick
                     ariaLabel="Internship batch"
                     value={values.batchId}
-                    onValueChange={(value) => setFieldValue("batchId", value)}
+                    onValueChange={(value) => {
+                      setServerErrors((current) => ({ ...current, batchId: undefined }));
+                      setFieldValue("batchId", value);
+                    }}
                     onBlur={() => setFieldTouched("batchId", true)}
                     disabled={!values.courseId || options.batchesLoading || !options.batches.length}
-                    options={options.batches.map((item) => ({ value: String(item.id), label: `${item.batchName} · ${formatDate(item.startDate)} · ${formatFee(item.fee)}` }))}
+                    options={options.batches.map((item) => ({ value: String(item.id), label: `${item.batchName} · ${formatDate(item.startDate)}` }))}
                     placeholder={
                       options.batchesLoading
                         ? "Loading batches…"
                         : !values.courseId
-                          ? "Select course first / पहले कोर्स चुनें"
+                          ? `Select ${COURSE_LABEL} first / पहले प्रस्तावित कोर्स चुनें`
                           : options.batches.length
                             ? "Select batch / बैच चुनें"
-                            : "No active batches available"
+                            : "No batch is open for registration right now"
                     }
                   />
                   {options.batchError ? <small className="field-error">{options.batchError}</small> : message("batchId")}
                 </div>
                 {selectedBatch && (
                   <div className="reg-note" role="status">
-                    <span>Course fee / शुल्क</span>
-                    <b>{formatFee(selectedBatch.fee)}</b>
-                    <small>
+                    <span>Batch dates / बैच की तारीख</span>
+                    <b>
                       {formatDate(selectedBatch.startDate)} – {formatDate(selectedBatch.endDate)}
-                    </small>
+                    </b>
                   </div>
                 )}
               </>,
@@ -1091,7 +1089,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
               {summary("Name", values.fullName, DETAILS)}
               {summary("Parent / guardian", values.fatherName, DETAILS)}
               {summary("College", selectedCollege && `${selectedCollege.name} · ${selectedUniversity?.name ?? ""} · ${selectedDistrict?.name ?? ""}`, DETAILS)}
-              {summary("Course", selectedCourse && `${selectedCourse.name} · ${selectedBatch?.batchName ?? ""} · ${formatFee(selectedBatch?.fee)}`, DETAILS)}
+              {summary(COURSE_LABEL, selectedCourse && [selectedCourse.name, selectedBatch?.batchName].filter(Boolean).join(" · "), DETAILS)}
               {summary("Degree", [selectedDegree?.label, departmentName, values.semester && `Semester ${values.semester}`].filter(Boolean).join(" · "), ACADEMIC)}
               {summary("Session / subject", [selectedSession?.name, selectedSubject?.name].filter(Boolean).join(" · "), ACADEMIC)}
               {summary("Registration / roll no.", `${values.registrationNumber} / ${values.collegeRollNumber}`, ACADEMIC)}
@@ -1133,14 +1131,14 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
           <>
             {section(
               <Camera size={16} />,
-              "1 · Photo (optional) / फोटो (वैकल्पिक)",
+              "1 · Profile picture / प्रोफ़ाइल फोटो",
               <>
                 <p className="reg-lead">
                   Add a passport-size photo. It is printed on the acceptance letter and shown to the college when the QR code is scanned.
                   <small lang="hi">पासपोर्ट साइज़ फोटो जोड़ें। यह स्वीकृति पत्र पर छपेगी और QR स्कैन करने पर कॉलेज को दिखेगी।</small>
                 </p>
                 {session?.registrationId ? (
-                  <PhotoUpload registrationId={session.registrationId} authToken={session.response.token} refreshSignal={photoVersion} />
+                  <PhotoUpload registrationId={session.registrationId} authToken={session.response.token} />
                 ) : (
                   <p className="registration-status" role="status">
                     <LoaderCircle className="spin" size={16} /> Loading your registration…
@@ -1185,7 +1183,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                   course={selectedCourse?.name}
                   batch={selectedBatch?.batchName}
                   period={selectedBatch ? `${formatDate(selectedBatch.startDate)} – ${formatDate(selectedBatch.endDate)}` : undefined}
-                  amount={fee}
+                  amount={selectedBatch ? fee : undefined}
                   paymentId={payment?.paymentId}
                 />
                 {!consentReady(consent) && !payment && (
@@ -1220,7 +1218,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
               </span>
               <div className="reg-head-text">
                 <h2>{mode === "cyber-cafe" ? "Register a student" : "Student registration"}</h2>
-                <p>{mode === "cyber-cafe" ? "Fill in the student's details and collect the internship fee." : "Register for your internship in a few quick steps."}</p>
+                <p>{mode === "cyber-cafe" ? "Fill in the student's details and complete the payment." : "Register for your internship in a few quick steps."}</p>
               </div>
               {headerAction}
             </header>

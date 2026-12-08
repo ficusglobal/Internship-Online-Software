@@ -1,42 +1,129 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Ban, Check } from "lucide-react";
+import { useState, type FormEvent } from "react";
 import { adminApi } from "../../lib/admin-api";
-import { adminCafeApi, type CyberCafe } from "../../lib/cafe-api";
+import { adminCafeApi, cafeApproval, type CyberCafe } from "../../lib/cafe-api";
 import { useAsync } from "../../lib/use-async";
 import { useListView } from "../../lib/use-list-view";
+import { useUrlState } from "../../lib/use-url-state";
 import { DetailPills } from "../../shared/components/detail-pills";
+import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { ErrorState } from "../../shared/components/error-state";
 import { Pagination } from "../../shared/components/pagination";
 import { Skeleton, TableSkeleton } from "../../shared/components/skeleton";
-import { ActiveBadge, EmptyState, Panel, SearchInput, SummaryCards } from "./admin-ui";
+import { ActiveBadge, EmptyState, FieldMessage, FormModal, Panel, SearchInput, SummaryCards, useAdminForm } from "./admin-ui";
 import { adminFilterSource, StudentListPanel } from "./student-list-panel";
 
-const CAFE_COLUMNS = ["Shop", "Owner", "Email", "Mobile", "Address", "Verified", "Active", "Total", "Paid", "Pending", "Cancelled", "Joined"];
+const CAFE_COLUMNS = ["Shop", "Status", "Actions", "Reason / remark", "Owner", "Email", "Mobile", "Address", "Total", "Paid", "Pending", "Cancelled", "Joined"];
 
-const dash = (value?: string | number) => (value === undefined || value === "" ? "—" : value);
+const dash = (value?: string | number | null) => (value == null || value === "" ? "—" : value);
 const date = (value?: string) => (value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleDateString("en-IN") : "—");
-const yesNo = (value?: boolean) => (value === undefined ? "—" : value ? "Yes" : "No");
+const NOTE_MAX = 500;
+
+// A cafe is "active" once a super admin approved it (isVerified); new cafes start inactive.
+// ?verified= as the API takes it: "false" covers new and deactivated cafes
+const APPROVAL_OPTIONS = [
+  { value: "", label: "All cafes" },
+  { value: "false", label: "Inactive" },
+  { value: "true", label: "Active" },
+];
+
+type CafeDecision = "approve" | "suspend";
+type CafeReview = { cafe: CyberCafe; decision: CafeDecision } | null;
+
+const isApproved = (cafe: CyberCafe) => cafeApproval(cafe) === "APPROVED";
+
+// Activate / Deactivate for one cafe. A new cafe can also be rejected; an already refused one can only be activated.
+function CafeActions({ cafe, onReview }: { cafe: CyberCafe; onReview: (decision: CafeDecision) => void }) {
+  const approval = cafeApproval(cafe);
+  if (!approval) return <>—</>;
+  return (
+    <div className="admin-row-actions">
+      {approval !== "APPROVED" && (
+        <button type="button" className="button cafe-approve" onClick={() => onReview("approve")}>
+          <Check size={15} /> Activate
+        </button>
+      )}
+      {approval !== "NOT_APPROVED" && (
+        <button type="button" className="button button-outline" onClick={() => onReview("suspend")}>
+          <Ban size={15} /> {approval === "APPROVED" ? "Deactivate" : "Reject"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// Confirms the decision. Deactivating (or rejecting) needs a reason, which the cafe sees; approving may carry a remark.
+function CafeReviewModal({ cafe, decision, onClose, onSaved }: { cafe: CyberCafe; decision: CafeDecision; onClose: () => void; onSaved: () => void }) {
+  const approving = decision === "approve";
+  const verb = approving ? "Activate" : isApproved(cafe) ? "Deactivate" : "Reject";
+  const form = useAdminForm({ note: "" });
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const note = form.values.note.trim();
+    const errors: Record<string, string> = {};
+    if (!approving && !note) errors.note = "Give a reason, so the cafe knows why";
+    void form.save(
+      errors,
+      () => (approving ? adminCafeApi.approve(cafe.cyberCafeId, note) : adminCafeApi.suspend(cafe.cyberCafeId, note)),
+      approving ? "Cyber cafe activated." : verb === "Deactivate" ? "Cyber cafe deactivated." : "Cyber cafe rejected.",
+      onSaved,
+    );
+  };
+
+  return (
+    <FormModal
+      title={`${verb} ${cafe.shopName}?`}
+      description={approving ? "The cafe will be able to register students. The owner is told by email." : "The cafe will not be able to register students. The owner is told by email."}
+      onClose={onClose}
+      onSubmit={submit}
+      busy={form.busy}
+      formError={form.formError}
+      submitLabel={`${verb} cafe`}
+    >
+      <label>
+        {approving ? "Remark (optional)" : "Reason *"}
+        <textarea rows={4} maxLength={NOTE_MAX} value={form.values.note} onChange={form.change("note")} placeholder={approving ? "e.g. Shop visited" : "e.g. Documents expired"} />
+        <small className="admin-subtext">
+          {approving ? "" : "The cafe sees this reason. "}
+          {form.values.note.length}/{NOTE_MAX}
+        </small>
+        <FieldMessage name="note" fields={form.fields} />
+      </label>
+    </FormModal>
+  );
+}
 
 // SUPER_ADMIN: summary cards, then every cyber cafe. Opening a row shows the students that cafe registered.
 export function CafesSection({ onOpen }: { onOpen: (cafeId: string) => void }) {
   const summary = useAsync(() => adminCafeApi.summary());
-  const cafes = useAsync(() => adminCafeApi.list());
-  const view = useListView<CyberCafe>(cafes.data ?? null, (cafe) => [cafe.shopName, cafe.ownerName, cafe.email, cafe.mobileNo, cafe.address].filter(Boolean).join(" "));
+  // The approval filter lives in the URL (?verified=)
+  const [{ verified }, setFilters] = useUrlState({ verified: "" });
+  const [review, setReview] = useState<CafeReview>(null);
+  const cafes = useAsync(() => adminCafeApi.list({ verified }), [verified]);
+  const view = useListView<CyberCafe>(cafes.data ?? null, (cafe) => [cafe.shopName, cafe.ownerName, cafe.email, cafe.mobileNo, cafe.address].filter(Boolean).join(" "), verified);
   const stats = summary.data;
+  // A card that applies the approval filter
+  const card = (label: string, value: number | undefined, filter: string) => ({ label, value, active: verified === filter, onClick: () => setFilters({ verified: filter }) });
 
   return (
     <>
       <SummaryCards
         loading={summary.loading}
         cards={[
-          { label: "Cyber cafes", value: stats?.totalCyberCafes },
-          { label: "Verified cafes", value: stats?.verifiedCyberCafes },
+          card("Cyber cafes", stats?.totalCyberCafes, ""),
+          card("Inactive cafes", stats?.pendingCyberCafes, "false"),
           { label: "Students from cafes", value: stats?.studentsByCyberCafes.total },
           { label: "Self-registered students", value: stats?.selfRegisteredStudents.total },
         ]}
       />
       {summary.error && <ErrorState compact title="Couldn't load the summary" message={summary.error} onRetry={summary.reload} />}
-      <Panel title="Cyber cafes" text="Every registered cyber cafe, most students first. Open a cafe to see the students it registered.">
+      <Panel title="Cyber cafes" text="A new cyber cafe is inactive until you activate it; only active cafes can register students. Open a cafe to see the students it registered.">
         <div className="admin-toolbar">
+          <label>
+            Status
+            <DropdownSelector ariaLabel="Status" value={verified} onValueChange={(value) => setFilters({ verified: value })} options={APPROVAL_OPTIONS} />
+          </label>
           <SearchInput value={view.query} onChange={view.setQuery} placeholder="Search shop, owner, email or mobile" label="Search cyber cafes" />
         </div>
         {cafes.error ? (
@@ -44,7 +131,7 @@ export function CafesSection({ onOpen }: { onOpen: (cafeId: string) => void }) {
         ) : cafes.loading || !view.rows ? (
           <TableSkeleton headers={CAFE_COLUMNS} rows={8} rowHeight={48} label="Loading cyber cafes" />
         ) : cafes.data && cafes.data.length === 0 ? (
-          <EmptyState text="No cyber cafe has registered yet." />
+          <EmptyState text={verified === "false" ? "No cyber cafe is inactive." : verified ? "No cyber cafe is active yet." : "No cyber cafe has registered yet."} />
         ) : view.matches === 0 ? (
           <EmptyState text={`No cyber cafes match “${view.query.trim()}”.`} />
         ) : (
@@ -67,6 +154,8 @@ export function CafesSection({ onOpen }: { onOpen: (cafeId: string) => void }) {
                       aria-label={`Open students of ${cafe.shopName}`}
                       onClick={() => onOpen(cafe.cyberCafeId)}
                       onKeyDown={(event) => {
+                        // Not for the buttons inside the row
+                        if (event.target !== event.currentTarget) return;
                         if (event.key === "Enter" || event.key === " ") {
                           event.preventDefault();
                           onOpen(cafe.cyberCafeId);
@@ -74,12 +163,15 @@ export function CafesSection({ onOpen }: { onOpen: (cafeId: string) => void }) {
                       }}
                     >
                       <td className="admin-nowrap"><strong>{cafe.shopName}</strong></td>
+                      <td>{cafe.isVerified == null ? "—" : <ActiveBadge active={cafe.isVerified} />}</td>
+                      <td onClick={(event) => event.stopPropagation()}>
+                        <CafeActions cafe={cafe} onReview={(decision) => setReview({ cafe, decision })} />
+                      </td>
+                      <td>{dash(cafe.verificationNote)}</td>
                       <td className="admin-nowrap">{dash(cafe.ownerName)}</td>
                       <td className="admin-nowrap">{dash(cafe.email)}</td>
                       <td className="admin-nowrap">{dash(cafe.mobileNo)}</td>
                       <td>{dash(cafe.address)}</td>
-                      <td>{yesNo(cafe.isVerified)}</td>
-                      <td>{cafe.isActive === undefined ? "—" : <ActiveBadge active={cafe.isActive} />}</td>
                       <td>{dash(cafe.totalStudents)}</td>
                       <td>{dash(cafe.paidStudents)}</td>
                       <td>{dash(cafe.pendingStudents)}</td>
@@ -94,6 +186,17 @@ export function CafesSection({ onOpen }: { onOpen: (cafeId: string) => void }) {
           </>
         )}
       </Panel>
+      {review && (
+        <CafeReviewModal
+          {...review}
+          onClose={() => setReview(null)}
+          onSaved={() => {
+            setReview(null);
+            cafes.reload();
+            summary.reload();
+          }}
+        />
+      )}
     </>
   );
 }
@@ -103,6 +206,7 @@ export function CafesSection({ onOpen }: { onOpen: (cafeId: string) => void }) {
 export function CafeStudentsPage({ cafeId, onBack, onOpenStudent }: { cafeId: string; onBack: () => void; onOpenStudent: (studentId: string) => void }) {
   const cafe = useAsync(() => adminCafeApi.one(cafeId), [cafeId]);
   const info = cafe.data;
+  const [decision, setDecision] = useState<CafeDecision | null>(null);
 
   return (
     <>
@@ -120,6 +224,9 @@ export function CafeStudentsPage({ cafeId, onBack, onOpenStudent }: { cafeId: st
               <h2>{info.shopName}</h2>
               <p>Cyber cafe details</p>
             </div>
+            <div className="admin-panel-actions">
+              <CafeActions cafe={info} onReview={setDecision} />
+            </div>
           </header>
           <DetailPills
             columns={3}
@@ -127,12 +234,14 @@ export function CafeStudentsPage({ cafeId, onBack, onOpenStudent }: { cafeId: st
               { label: "Owner", value: info.ownerName },
               { label: "Email", value: info.email },
               { label: "Mobile", value: info.mobileNo },
-              { label: "Verified", value: yesNo(info.isVerified) },
+              { label: "Status", value: info.isVerified == null ? undefined : <ActiveBadge active={info.isVerified} /> },
+              { label: "Activated on", value: isApproved(info) && info.verifiedAt ? date(info.verifiedAt) : undefined },
               { label: "Joined", value: info.joinedAt ? date(info.joinedAt) : undefined },
               { label: "Total students", value: info.totalStudents?.toString() },
               { label: "Paid", value: info.paidStudents?.toString() },
               { label: "Payment pending", value: info.pendingStudents?.toString() },
               { label: "Cancelled", value: info.cancelledStudents?.toString() },
+              { label: isApproved(info) ? "Remark" : "Reason", value: info.verificationNote, wide: true },
               { label: "Address", value: info.address, wide: true },
             ]}
           />
@@ -148,6 +257,17 @@ export function CafeStudentsPage({ cafeId, onBack, onOpenStudent }: { cafeId: st
         onOpen={onOpenStudent}
         emptyText="This cyber cafe has not registered any student yet."
       />
+      {info && decision && (
+        <CafeReviewModal
+          cafe={info}
+          decision={decision}
+          onClose={() => setDecision(null)}
+          onSaved={() => {
+            setDecision(null);
+            cafe.reload();
+          }}
+        />
+      )}
     </>
   );
 }

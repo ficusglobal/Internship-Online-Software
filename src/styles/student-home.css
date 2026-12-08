@@ -311,7 +311,7 @@
 /* Progress */
 .student-journey {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
   margin: 0;
   padding: 16px;
@@ -477,5 +477,37 @@
   }
   .student-journey li:nth-child(odd)::before {
     display: none;
+  }
+}
+
+/* The result under a progress step (consent letter: approved, pending, rejected) */
+.student-journey-note {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.student-journey-note.is-ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.student-journey-note.is-warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.student-journey-note.is-bad {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+@media (min-width: 1024px) {
+  .student-home-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

@@ -22,7 +22,7 @@ const COPY: Record<string, HeroCopy> = {
       { icon: QrCode, title: "Verified by QR", text: "Colleges scan the code to confirm it is genuine." },
       { icon: Award, title: "Certificate", text: "Download it when your internship is complete." },
     ],
-    steps: ["Register", "Pay fee", "Get letter"],
+    steps: ["Register", "Pay", "Get letter"],
   },
   "student-register": {
     kicker: "Start your internship",
@@ -34,18 +34,18 @@ const COPY: Record<string, HeroCopy> = {
       { icon: CreditCard, title: "Secure payment", text: "Pay online with UPI, cards or net banking." },
       { icon: BadgeCheck, title: "Instant letter", text: "Your acceptance letter, ready to download." },
     ],
-    steps: ["Register", "Pay fee", "Get letter"],
+    steps: ["Register", "Pay", "Get letter"],
   },
   "cyber-cafe": {
     kicker: "Cyber cafe workspace",
     title: ["Register students,", "right from your counter."],
-    text: "Register students, collect the fee and hand over their acceptance letter.",
+    text: "Register students, take the payment and hand over their acceptance letter.",
     features: [
       { icon: Users, title: "Your students", text: "Every student you registered, searchable." },
       { icon: CreditCard, title: "Paid and pending", text: "See who has paid at a glance." },
       { icon: FileText, title: "Letters on the spot", text: "Download or print each acceptance letter." },
     ],
-    steps: ["Register", "Collect fee", "Print letter"],
+    steps: ["Register", "Take payment", "Print letter"],
   },
   admin: {
     kicker: "Programme administration",

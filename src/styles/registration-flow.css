@@ -6,7 +6,7 @@
 
 .reg-page {
   /* The fixed site header is the contact strip plus the navigation bar */
-  --auth-header-height: calc(4rem + var(--site-strip, 0rem));
+  --auth-header-height: 4rem;
   min-height: 100dvh;
   padding-top: var(--auth-header-height);
   box-sizing: border-box;
@@ -17,7 +17,7 @@
 }
 
 .reg-stage {
-  --reg-offset: calc(9.5rem + var(--site-strip, 0rem));
+  --reg-offset: 9.5rem;
   display: grid;
   justify-items: center;
   gap: 14px;
@@ -985,7 +985,7 @@ button.reg-step-button:focus-visible .reg-step-dot {
   .reg-stage {
     padding: 0;
     gap: 0;
-    --reg-offset: calc(4rem + var(--site-strip, 0rem));
+    --reg-offset: 4rem;
   }
 
   .reg-alt {
@@ -1116,7 +1116,7 @@ button.reg-step-button:focus-visible .reg-step-dot {
 @media (min-width: 640px) and (max-height: 760px) {
   .reg-stage {
     padding-top: 14px;
-    --reg-offset: calc(7.5rem + var(--site-strip, 0rem));
+    --reg-offset: 7.5rem;
   }
   .reg-card {
     min-height: 26rem;

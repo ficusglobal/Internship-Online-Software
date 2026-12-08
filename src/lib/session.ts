@@ -11,6 +11,8 @@ export interface StoredSession {
   role: SessionRole;
   accountRole?: AccountRole;
   name: string;
+  // Cyber cafe: the approval state at sign-in (the workspace refreshes it from /cyber-cafe/summary)
+  cafeVerified?: boolean;
   expiresAt: number; // epoch ms, from the token's `exp` claim
 }
 

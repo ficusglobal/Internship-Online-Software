@@ -1,6 +1,6 @@
-import { ArrowRight, Award, BookOpen, CalendarCheck, Check, FileText, LogOut } from "lucide-react";
+import { ArrowRight, Award, CalendarCheck, Check, FileText, LogOut } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { acceptanceLetterApi, ApiError, authApi, type AcceptanceLetter, type StudentDetails } from "../../lib/auth-api";
+import { acceptanceLetterApi, ApiError, authApi, consentApi, type AcceptanceLetter, type ConsentSummary, type StudentDetails } from "../../lib/auth-api";
 import { ErrorState } from "../../shared/components/error-state";
 import { Skeleton, SkeletonRegion } from "../../shared/components/skeleton";
 import { Button } from "../../shared/components/ui";
@@ -9,7 +9,8 @@ import { ProfilePhoto } from "./profile-photo";
 import { DetailPills } from "../../shared/components/detail-pills";
 import "../../styles/student-home.css";
 import "../../styles/consent.css";
-import { certificateAvailability, internshipIsOver } from "./student-certificate-rules";
+import { COURSE_LABEL_BILINGUAL } from "../../constants/labels";
+import { internshipIsOver } from "./student-certificate-rules";
 
 const StudentCertificate = lazy(() => import("./student-certificate"));
 
@@ -25,7 +26,27 @@ const ISSUED_STATUSES = new Set(["ENROLLED", "IN_PROGRESS", "COMPLETED"]);
 interface LetterStatus {
   letter: AcceptanceLetter | null;
   paid: boolean;
+  // null when it could not be read (the rest of the page still works)
+  consent: ConsentSummary | null;
   student: Partial<StudentDetails>;
+}
+
+interface JourneyStep {
+  label: string;
+  hindi: string;
+  done: boolean;
+  // A word under the step, e.g. the consent letter's review result
+  note?: string;
+  tone?: string;
+}
+
+// The consent letter's review. "PENDING" is also reported before anything was uploaded.
+function consentProgress(consent?: ConsentSummary | null): Pick<JourneyStep, "done" | "note" | "tone"> {
+  if (!consent) return { done: false };
+  if (!consent.consentUploaded) return { done: false, note: "Not uploaded", tone: "warn" };
+  if (consent.consentStatus === "APPROVED") return { done: true, note: "Approved", tone: "ok" };
+  if (consent.consentStatus === "REJECTED") return { done: false, note: "Rejected", tone: "bad" };
+  return { done: false, note: "Approval pending", tone: "warn" };
 }
 
 const GENDER_LABELS: Record<string, string> = { MALE: "Male", FEMALE: "Female", OTHER: "Other" };
@@ -52,8 +73,9 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
         } catch (err) {
           if (!(err instanceof ApiError) || err.status !== 404) throw err;
         }
+        const consent = student.registrationId ? await consentApi.status(student.registrationId).catch(() => null) : null;
         if (active) {
-          setStatus({ letter, paid: ISSUED_STATUSES.has(student.registrationStatus ?? ""), student });
+          setStatus({ letter, paid: ISSUED_STATUSES.has(student.registrationStatus ?? ""), consent, student });
         }
       } catch (err) {
         if (active) setFailed(err instanceof Error && err.message ? err.message : "We could not load your details.");
@@ -70,7 +92,7 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
     if (status.letter) return `Your acceptance letter is issued. Letter No. ${status.letter.letterNumber}.`;
     if (status.paid) return "Your acceptance letter is being prepared. If it does not appear soon, contact support.";
     if (status.student.registrationStatus === "CANCELLED") return "Your registration is cancelled. Please contact support.";
-    return "Your acceptance letter is not issued yet. Open it below to upload your consent letter and pay the internship fee.";
+    return "Your acceptance letter is not issued yet. Open it below to upload your consent letter and complete the payment.";
   };
 
   // The certificate lives here (not on the acceptance letter page) and opens once the internship is over
@@ -81,20 +103,21 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
       title: "Certificate",
       icon: Award,
       action: certificateReady ? () => setCertificateOpen(true) : undefined,
-      text: certificateReady ? "View and download your certificate" : certificateAvailability(status?.letter?.batchEndDate),
+      text: certificateReady ? "View and download your certificate" : "Available after your internship is over",
       soon: false,
     },
-    { title: "View course", icon: BookOpen, action: undefined, text: "Your course details" },
     { title: "View attendance", icon: CalendarCheck, action: undefined, text: "Your attendance record" },
   ];
 
   const student = status?.student;
   const paid = Boolean(status?.paid);
   const cancelled = student?.registrationStatus === "CANCELLED";
-  // Where the student is: registered -> paid -> letter -> certificate
-  const journey = [
+  // Where the student is: registered -> consent letter -> paid -> letter -> certificate
+  const consentStep = consentProgress(status?.consent);
+  const journey: JourneyStep[] = [
     { label: "Registered", hindi: "पंजीकृत", done: Boolean(student) },
-    { label: "Fee paid", hindi: "भुगतान", done: paid },
+    { label: "Consent letter", hindi: "सहमति पत्र", ...(status ? consentStep : { done: false }) },
+    { label: "Payment", hindi: "भुगतान", done: paid, note: paid ? "Paid" : undefined, tone: "ok" },
     { label: "Acceptance letter", hindi: "स्वीकृति पत्र", done: Boolean(status?.letter) },
     { label: "Certificate", hindi: "प्रमाणपत्र", done: certificateReady },
   ];
@@ -124,7 +147,7 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
               <>
                 <div className="home-hero-chips">
                   <span className={`student-chip ${cancelled ? "is-bad" : paid ? "is-ok" : "is-warn"}`}>
-                    {cancelled ? "Cancelled" : paid ? "Enrolled · fee paid" : "Payment pending"}
+                    {cancelled ? "Cancelled" : paid ? "Payment status: Paid" : "Payment pending"}
                   </span>
                   {status.letter && (
                     <span className="student-chip">
@@ -156,6 +179,7 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
               <span className="student-journey-label">
                 {step.label}
                 <small lang="hi">{step.hindi}</small>
+                {step.note && <em className={`student-journey-note is-${step.tone}`}>{step.note}</em>}
               </span>
             </li>
           ))}
@@ -205,9 +229,6 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
 
 // Profile from GET /student/me: personal, academic, college and internship details
 function StudentProfile({ student }: { student: Partial<StudentDetails> }) {
-  const address = [student.collegeAddress, student.city, student.state, student.pincode]
-    .filter((part) => part?.trim())
-    .join(", ");
   const rows: Array<[string, string | undefined]> = [
     ["Name / नाम", student.fullName],
     ["Father's name / पिता का नाम", student.fatherName],
@@ -215,7 +236,6 @@ function StudentProfile({ student }: { student: Partial<StudentDetails> }) {
     ["Email / ईमेल", student.email],
     ["Mobile / मोबाइल", student.mobileNo],
     ["College / कॉलेज", student.collegeName && (student.collegeCode ? `${student.collegeName} (${student.collegeCode})` : student.collegeName)],
-    ["College address / पता", address],
     ["Degree / डिग्री", student.degree],
     ["Department / विभाग", student.departmentName ?? ([student.department, student.departmentOther].filter(Boolean).join(" · ") || undefined)],
     ["Semester / सेमेस्टर", student.semester ? String(student.semester) : undefined],
@@ -223,10 +243,11 @@ function StudentProfile({ student }: { student: Partial<StudentDetails> }) {
     ["Major subject / मुख्य विषय", student.majorSubject],
     ["University registration no.", student.registrationNumber],
     ["College roll no.", student.collegeRollNumber],
-    ["Course / कोर्स", student.courseName],
+    [COURSE_LABEL_BILINGUAL, student.courseName],
     ["Batch / बैच", student.batchName],
     ["Internship registration no.", student.internshipRegistrationNumber],
     ["Registration status / स्थिति", student.registrationStatus],
+    ["Payment status / भुगतान की स्थिति", student.registrationStatus === "CANCELLED" ? "Cancelled" : ISSUED_STATUSES.has(student.registrationStatus ?? "") ? "Paid" : "Pending"],
   ];
   return (
     <section className="student-profile" aria-label="My details">
@@ -235,7 +256,7 @@ function StudentProfile({ student }: { student: Partial<StudentDetails> }) {
       </div>
       <DetailPills
         columns={3}
-        items={rows.filter(([, value]) => value).map(([label, value]) => ({ label, value, wide: label.startsWith("College address") }))}
+        items={rows.filter(([, value]) => value).map(([label, value]) => ({ label, value }))}
       />
     </section>
   );

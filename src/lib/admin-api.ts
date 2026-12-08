@@ -1,11 +1,13 @@
 import {
   request,
+  toStudentDetails,
   type ConsentStatus,
   type ConsentSummary,
   type InternshipBatch,
   type InternshipCourse,
   type MasterAcademicSession,
   type MasterMajorSubject,
+  type StudentApiResponse,
 } from "./auth-api";
 import { invalidate } from "./cache";
 export type { AdminStudentRow, StudentFilters, StudentPage } from "./student-page";
@@ -130,6 +132,8 @@ export interface BatchCreateInput {
   endDate: string;
   fee: number;
   maxStudents?: number;
+  registrationStartDate?: string;
+  registrationEndDate?: string;
 }
 
 export interface BatchUpdateInput {
@@ -141,6 +145,20 @@ export interface BatchUpdateInput {
   maxStudents?: number;
   status?: string;
   isActive?: boolean;
+  // "YYYY-MM-DDTHH:mm", India time
+  registrationStartDate?: string;
+  registrationEndDate?: string;
+  // A field left out keeps its value, so removing one needs its own flag
+  clearRegistrationDates?: boolean;
+  clearMaxStudents?: boolean;
+}
+
+// PATCH /admin/students/{studentId}: only the fields that changed; fatherName "" removes it
+export interface StudentUpdateInput {
+  fullName?: string;
+  fatherName?: string;
+  mobileNo?: string;
+  majorSubjectId?: number;
 }
 
 export interface WhatsappGroupInput {
@@ -166,7 +184,7 @@ const AFFECTS = {
 type MasterType = keyof typeof AFFECTS;
 
 // Writes clear the cached public lists they affect, so the next read sees the change
-function write<T>(method: "POST" | "PUT" | "DELETE", path: string, body?: unknown, affects: string[] = []): Promise<T> {
+function write<T>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown, affects: string[] = []): Promise<T> {
   return request<T>(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, true).then(
     (value) => {
       affects.forEach((prefix) => invalidate(prefix));
@@ -214,8 +232,11 @@ export const adminApi = {
   // Filters are all optional and combine (search, status, registeredBy, cyberCafeId, university/college/course/batch);
   // paging is 0-based. Any page size works (sizes over 200 are read as several requests, see student-page.ts).
   students: (filters: StudentFilters = {}): Promise<StudentPage> => fetchStudentPage("/admin/students", filters),
+  // Answers with the student's full details after the change
+  updateStudent: (studentId: string, body: StudentUpdateInput) =>
+    write<StudentApiResponse>("PATCH", `/admin/students/${encodeURIComponent(studentId)}`, body).then(toStudentDetails),
 
-  letters: (filters: { collegeCode?: string; academicSession?: string }) =>
+  letters: (filters: { collegeCode?: string; courseCode?: string; academicSession?: string }) =>
     get<AdminLetter[]>(`/admin/acceptance-letters${query(filters)}`),
 
   // Only registrations that have uploaded a consent letter are listed

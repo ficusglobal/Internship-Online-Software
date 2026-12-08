@@ -1,5 +1,5 @@
 import { API_BASE_URL } from "../constants/api";
-import { cached } from "./cache";
+import { cached, invalidate } from "./cache";
 import type { AccountRole } from "./session";
 
 export interface AuthResponse {
@@ -11,6 +11,8 @@ export interface AuthResponse {
   // Returned by student registration and student login
   registrationId?: string;
   studentId?: string;
+  // Cyber cafe login and sign-up: false until a super admin approves the cafe (and again after a suspension)
+  cyberCafeVerified?: boolean;
 }
 
 export interface StudentDetails {
@@ -69,7 +71,7 @@ export interface StudentDetails {
 
 // Shape actually returned by GET /student/me and GET /student/{id}
 // (id accepts either the auth userId or the studentId; unknown id -> 400).
-interface StudentApiResponse extends Partial<
+export interface StudentApiResponse extends Partial<
   Omit<StudentDetails, "id" | "fullName" | "registrationNumber">
 > {
   studentId?: string;
@@ -81,7 +83,7 @@ interface StudentApiResponse extends Partial<
   verified?: boolean;
 }
 
-function toStudentDetails(
+export function toStudentDetails(
   raw: StudentApiResponse | null,
 ): Partial<StudentDetails> & { verified?: boolean } {
   const { studentId, studentName, studentRegistrationNumber, ...rest } =
@@ -189,11 +191,13 @@ export interface RegistrationAvailability {
   messages?: Record<string, string>;
 }
 
+// POST /auth/register/cybercafe. The email must have been verified first (see registrationEmailApi).
 export interface CyberCafeRegistrationPayload {
   shopName: string;
   ownerName: string;
   address: string;
   email: string;
+  emailVerificationToken: string;
   mobileNo: string;
   password: string;
   confirmPassword: string;
@@ -247,6 +251,8 @@ export interface InternshipBatch {
   batchName: string;
   startDate?: string;
   endDate?: string;
+  // Registration window, India time without a zone ("2026-12-31T23:59:00"); empty = no limit on that side
+  registrationStartDate?: string;
   registrationEndDate?: string;
   fee: number;
   status: string;
@@ -293,6 +299,7 @@ export interface MessageResult {
 // POST /auth/register/email/verify-otp: the token is valid for 30 minutes and can be used once
 export interface EmailVerificationResult extends Partial<MessageResult> {
   emailVerificationToken: string;
+  expiresInMinutes?: number;
 }
 
 export class ApiError extends Error {
@@ -436,7 +443,7 @@ export const authApi = {
 };
 
 // Email verification BEFORE registering: the code is emailed, verifying it returns the
-// emailVerificationToken that POST /auth/register/student requires. 409 = the email is already
+// emailVerificationToken that POST /auth/register/student and /auth/register/cybercafe require. 409 = the email is already
 // registered, 429 = wait for the resend cooldown.
 export const registrationEmailApi = {
   sendCode: (email: string) =>
@@ -623,8 +630,14 @@ export const masterDataApi = {
     cached("academicSessions", () => request<MasterAcademicSession[]>("/public/master/academic-sessions")),
   majorSubjects: () =>
     cached("majorSubjects", () => request<MasterMajorSubject[]>("/public/master/major-subjects")),
+  // Only batches that can be joined right now. A batch opens, closes or fills up at any moment, so the registration
+  // form reads the list with freshBatches.
   batches: (courseId: number) =>
     cached(`batches:${courseId}`, () =>
       request<InternshipBatch[]>(`/public/master/batches?courseId=${encodeURIComponent(courseId)}`),
     ),
+  freshBatches: (courseId: number): Promise<InternshipBatch[]> => {
+    invalidate(`batches:${courseId}`);
+    return masterDataApi.batches(courseId);
+  },
 };

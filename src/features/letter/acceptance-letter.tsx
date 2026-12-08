@@ -27,6 +27,7 @@ import { BrandLogo } from "../../shared/components/brand-logo";
 import { DetailPills } from "../../shared/components/detail-pills";
 import { WhatsappGroupCard } from "../student/whatsapp-group-card";
 import "../../styles/letter-number.css";
+import { COURSE_LABEL } from "../../constants/labels";
 import "../../styles/consent.css";
 
 interface AcceptanceLetterProps {
@@ -204,10 +205,18 @@ export function AcceptanceLetter({
         },
       });
       await confirmRegistrationPayment(payment, token);
-      const issued = await acceptanceLetterApi.generate(details.registrationId, token);
-      setLetter(issued);
+      // Paid: recorded before the letter is issued, so a letter that cannot be issued never offers "Pay" again
       setDetails({ ...details, registrationStatus: "ENROLLED", paymentStatus: "PAID", paymentId: payment.paymentId });
-      toast.success("Payment received. Your acceptance letter is ready.");
+      try {
+        setLetter(await acceptanceLetterApi.generate(details.registrationId, token));
+        setIssueError("");
+        toast.success("Payment received. Your acceptance letter is ready.");
+      } catch (err) {
+        // e.g. 400 "Course code is not configured…", which an administrator has to fix
+        const message = err instanceof Error ? err.message : "Unknown error";
+        setIssueError(message);
+        toast.error(`Payment received, but the letter could not be issued yet: ${message}`);
+      }
     } catch (err) {
       if (err instanceof PaymentCancelledError) {
         toast.error("Payment cancelled. You can pay again from this page.");
@@ -225,7 +234,7 @@ export function AcceptanceLetter({
   const handleDownload = async () => {
     // Explain instead of silently doing nothing when there is no letter to download yet
     if (!letter) {
-      toast.error("Your acceptance letter is issued after the fee is paid. Complete the payment to download it.");
+      toast.error("Your acceptance letter is issued after the payment. Complete the payment to download it.");
       return;
     }
     if (!letterRef.current) {
@@ -293,7 +302,7 @@ export function AcceptanceLetter({
               <p>
                 {letter
                   ? `Letter No. ${letter.letterNumber}. Download your internship acceptance letter below.`
-                  : "Your acceptance letter is issued once the internship fee is paid."}
+                  : "Your acceptance letter is issued once the payment is confirmed."}
               </p>
             </div>
             <Button onClick={() => void handleDownload()} disabled={downloading}>
@@ -343,7 +352,7 @@ export function AcceptanceLetter({
             <Card className="info-card letter-payment-card">
               <h3>Complete payment / भुगतान पूरा करें</h3>
               <p>
-                Your registration is saved. Pay the internship fee to finish registration and receive your
+                Your registration is saved. Pay the convenience fee to finish registration and receive your
                 acceptance letter.
               </p>
               <PaymentSummary
@@ -399,7 +408,7 @@ export function AcceptanceLetter({
                 { label: "Mobile", value: details?.mobileNo },
                 { label: "University", value: details?.universityName },
                 { label: "College", value: details?.collegeName },
-                { label: "Course", value: details?.courseName },
+                { label: COURSE_LABEL, value: details?.courseName },
                 { label: "Batch", value: details?.batchName },
                 { label: "Registration No", value: details?.registrationNumber },
                 { label: "Roll No", value: details?.collegeRollNumber },
@@ -409,10 +418,7 @@ export function AcceptanceLetter({
           <Card className="info-card">
             <h3>Payment</h3>
             <ul>
-              <li><strong>Amount:</strong> {payFee != null ? formatCurrency(payFee) : "N/A"}</li>
-              {details?.paymentStatus && <li><strong>Status:</strong> {details.paymentStatus}</li>}
-              {details?.registrationStatus && <li><strong>Registration:</strong> {details.registrationStatus}</li>}
-              {details?.paymentId && <li><strong>Payment ID:</strong> {details.paymentId}</li>}
+              <li><strong>Payment status:</strong> {cancelled ? "Cancelled" : paid ? "Paid" : "Pending"}</li>
             </ul>
           </Card>
         </div>

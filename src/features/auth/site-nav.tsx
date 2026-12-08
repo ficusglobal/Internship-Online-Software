@@ -1,4 +1,4 @@
-import { Building2, Check, ChevronDown, CircleHelp, GraduationCap, Home, LogIn, type LucideIcon, Mail, MapPin, Moon, Phone, ShieldCheck, Sparkles, Sun, UserPlus } from "lucide-react";
+import { Building2, Check, ChevronDown, CircleHelp, GraduationCap, Home, LogIn, type LucideIcon, Mail, Moon, ShieldCheck, Sparkles, Sun, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { paths } from "../../lib/routes";
@@ -62,7 +62,7 @@ export function SiteNav({ role, page, action = null, theme, setTheme }: SiteNavP
     const update = () => {
       frame = 0;
       if (Date.now() - clickedAt.current < 900) return;
-      const offset = 4 * 16 + 36 + 80; // header + contact strip + some air
+      const offset = 4 * 16 + 80; // header + some air
       const probe = window.scrollY + offset;
       const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
       let next = "home";
@@ -103,23 +103,6 @@ export function SiteNav({ role, page, action = null, theme, setTheme }: SiteNavP
   return (
     <>
       <header className="site-nav">
-        {/* Contact details above the navigation */}
-        <div className="site-strip">
-          <div className="site-strip-inner">
-            {/* Email and phone on the left, the address on the right */}
-            <div className="site-strip-group">
-              <a href="mailto:ficusglobal18@gmail.com">
-                <Mail size={14} /> ficusglobal18@gmail.com
-              </a>
-              <a href="tel:+917654441009">
-                <Phone size={14} /> 7654441009
-              </a>
-            </div>
-            <span className="site-strip-address">
-              <MapPin size={14} /> C-6, Central, Ashoka, Argora, Ranchi, Jharkhand
-            </span>
-          </div>
-        </div>
         <div className="site-nav-inner">
           <a
             className="site-brand"

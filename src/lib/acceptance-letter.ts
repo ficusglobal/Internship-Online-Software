@@ -21,7 +21,8 @@ export function formatLetterDate(date: Date): string {
 // Shown until the backend has issued the letter number (after payment is confirmed)
 export const PENDING_LETTER_NUMBER = "Pending";
 
-// Issued by the backend, e.g. FG/<college code>/<session>/<serial>. Never generated in the browser.
+// Issued by the backend: FG/<college>/<course>/<session>/<serial>, or without the course on older letters.
+// Shown exactly as given, never built or parsed here.
 export function buildLetterNumber(details: LetterDetails): string {
   return details.letterNumber || PENDING_LETTER_NUMBER;
 }

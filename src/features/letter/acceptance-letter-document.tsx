@@ -12,7 +12,7 @@ import {
   type LetterDetails,
 } from "../../lib/acceptance-letter";
 import "../../styles/acceptance-letter-format.css";
-import logoUrl from "../../assets/ficus_logo.png";
+import logoUrl from "../../assets/ficus_logo_small.png";
 import signatureUrl from "../../assets/signature.png";
 import stampUrl from "../../assets/stamp.png";
 

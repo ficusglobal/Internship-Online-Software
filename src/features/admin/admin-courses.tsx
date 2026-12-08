@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { adminApi, type AdminBatch, type AdminCourse } from "../../lib/admin-api";
+import { adminApi, type AdminBatch, type AdminCourse, type BatchUpdateInput } from "../../lib/admin-api";
+import { ApiError } from "../../lib/auth-api";
 import { useUrlState } from "../../lib/use-url-state";
 import { useListView } from "../../lib/use-list-view";
 import { DropdownSelector } from "../../shared/components/dropdown-selector";
@@ -7,6 +8,7 @@ import { ErrorState } from "../../shared/components/error-state";
 import { Pagination } from "../../shared/components/pagination";
 import { TableSkeleton } from "../../shared/components/skeleton";
 import { Input } from "../../shared/components/ui";
+import { COURSE_LABEL, COURSES_LABEL } from "../../constants/labels";
 import {
   ActiveBadge,
   AddButton,
@@ -29,10 +31,15 @@ import {
 } from "./admin-ui";
 
 const HOURS = ["theoryDurationHours", "practicalDurationHours", "reportPreparationHours", "totalDurationHours"] as const;
-// The backend creates batches as OPEN and accepts any status text on update (stored in capitals)
+// The backend creates batches as OPEN and accepts any status text on update (stored in capitals); only OPEN takes registrations
 const BATCH_STATUSES = ["OPEN", "CLOSED"];
 
 const hoursOf = (value?: number) => (value === undefined || value === null ? "" : String(value));
+
+// API date-times are India time without a zone: shown as they are ("2026-12-31T23:59:00" -> "31 Dec 2026, 11:59 pm")
+const dateTime = (value?: string) => (value ? new Date(value).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }) : "");
+// The value of a datetime-local box
+const toLocalInput = (value?: string) => value?.slice(0, 16) ?? "";
 
 type CourseEditor = { course?: AdminCourse } | null;
 type BatchEditor = { batch?: AdminBatch } | null;
@@ -112,7 +119,7 @@ export function CoursesSection() {
   return (
     <>
       <Panel
-        title="Courses"
+        title={COURSES_LABEL}
         text="Courses are shared by all universities. Inactive courses are hidden from the registration form."
         actions={<AddButton label="Add course" onClick={() => setCourseEditor({})} />}
       >
@@ -178,13 +185,13 @@ export function CoursesSection() {
 
       <Panel
         title="Batches"
-        text="Each batch belongs to a course. Inactive batches cannot be chosen when registering."
+        text="Students can join a batch while it is active and OPEN, inside its registration dates and until its seats are full."
         actions={<AddButton label="Add batch" onClick={() => setBatchEditor({})} />}
       >
         <div className="admin-toolbar">
           <label>
-            Course
-            <DropdownSelector ariaLabel="Course" value={courseId} onValueChange={setCourseId} options={optionsOf(courses ?? [], (course) => course.name, "All courses")} />
+            {COURSE_LABEL}
+            <DropdownSelector ariaLabel={COURSE_LABEL} value={courseId} onValueChange={setCourseId} options={optionsOf(courses ?? [], (course) => course.name, "All courses")} />
           </label>
           <SearchInput value={batchView.query} onChange={batchView.setQuery} placeholder="Search batches by name or course" label="Search batches" />
         </div>
@@ -192,7 +199,7 @@ export function CoursesSection() {
         {batchError ? (
           <ErrorState title="Couldn't load batches" message={batchError} onRetry={reloadBatches} />
         ) : batches === null ? (
-          <TableSkeleton headers={["Batch", "Course", "Start date", "End date", "Fee", "Max students", "Status", "Batch status", "Actions"]} rows={4} rowHeight={57} label="Loading batches" />
+          <TableSkeleton headers={["Batch", COURSE_LABEL, "Start date", "End date", "Registration opens", "Registration closes", "Fee", "Max students", "Status", "Batch status", "Actions"]} rows={4} rowHeight={57} label="Loading batches" />
         ) : batches.length === 0 ? (
           <EmptyState text={courseId ? "No batches for this course yet." : "No batches yet."} actionLabel="Add batch" onAction={() => setBatchEditor({})} />
         ) : batchView.rows && batchView.matches === 0 ? (
@@ -204,9 +211,11 @@ export function CoursesSection() {
                 <thead>
                   <tr>
                     <th>Batch</th>
-                    <th>Course</th>
+                    <th>{COURSE_LABEL}</th>
                     <th>Start date</th>
                     <th>End date</th>
+                    <th>Registration opens</th>
+                    <th>Registration closes</th>
                     <th>Fee</th>
                     <th>Max students</th>
                     <th>Status</th>
@@ -221,8 +230,10 @@ export function CoursesSection() {
                       <td>{batch.course?.name ?? "—"}</td>
                       <td className="admin-nowrap">{batch.startDate ?? "—"}</td>
                       <td className="admin-nowrap">{batch.endDate ?? "—"}</td>
+                      <td className="admin-nowrap">{dateTime(batch.registrationStartDate) || "Immediately"}</td>
+                      <td className="admin-nowrap">{dateTime(batch.registrationEndDate) || "No end date"}</td>
                       <td>₹{batch.fee}</td>
-                      <td>{batch.maxStudents ?? "—"}</td>
+                      <td>{batch.maxStudents ?? "No limit"}</td>
                       <td><ActiveBadge active={batch.isActive} /></td>
                       <td>{batch.status ?? "—"}</td>
                       <td>
@@ -259,6 +270,7 @@ export function CoursesSection() {
         <BatchModal
           batch={batchEditor.batch}
           courses={courses ?? []}
+          batches={batches ?? []}
           defaultCourseId={courseId}
           onClose={() => setBatchEditor(null)}
           onSaved={() => {
@@ -289,6 +301,8 @@ function CourseModal({ course, onClose, onSaved }: { course?: AdminCourse; onClo
     event.preventDefault();
     const v = form.values;
     const errors = requiredErrors(v, ["name", "code"], { name: "Course name", code: "Course code" });
+    // The code becomes part of the acceptance letter number (FG/<college>/<course>/…), so letters cannot be issued with a "/"
+    if (v.code.includes("/")) errors.code = "Course code cannot contain /";
     HOURS.forEach((key) => {
       if (v[key].trim() && !/^\d+$/.test(v[key].trim())) errors[key] = "Enter a whole number of hours (0 or more)";
     });
@@ -354,52 +368,121 @@ function CourseModal({ course, onClose, onSaved }: { course?: AdminCourse; onClo
 interface BatchModalProps {
   batch?: AdminBatch;
   courses: AdminCourse[];
+  // Already loaded batches, to catch a duplicate name before saving
+  batches: AdminBatch[];
   // The course filter pre-fills a new batch
   defaultCourseId: string;
   onClose: () => void;
   onSaved: () => void;
 }
 
-function BatchModal({ batch, courses, defaultCourseId, onClose, onSaved }: BatchModalProps) {
+// A registration date-time box is only half filled in: the browser reports it as empty, which must not read as "remove"
+const isIncomplete = (form: EventTarget, name: string) => {
+  const input = (form as HTMLFormElement).elements.namedItem(name);
+  return input instanceof HTMLInputElement && input.validity.badInput;
+};
+
+// "winter  ai batch" is the same name as "Winter AI Batch"
+const sameName = (a: string, b: string) => a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
+
+function BatchModal({ batch, courses, batches, defaultCourseId, onClose, onSaved }: BatchModalProps) {
   const editing = batch !== undefined;
-  const form = useAdminForm({
-    courseId: String(batch?.course?.id ?? defaultCourseId),
+  // What the record holds now: an update sends only what differs from it
+  const saved = {
+    courseId: String(batch?.course?.id ?? ""),
     batchName: batch?.batchName ?? "",
     startDate: batch?.startDate?.slice(0, 10) ?? "",
     endDate: batch?.endDate?.slice(0, 10) ?? "",
     fee: batch && batch.fee !== undefined && batch.fee !== null ? String(batch.fee) : "",
     maxStudents: batch?.maxStudents ? String(batch.maxStudents) : "",
     status: batch?.status ?? "",
-  });
-  const labels = { courseId: "Course", batchName: "Batch name", startDate: "Start date", endDate: "End date", fee: "Fee" };
+    registrationStartDate: toLocalInput(batch?.registrationStartDate),
+    registrationEndDate: toLocalInput(batch?.registrationEndDate),
+  };
+  const form = useAdminForm({ ...saved, courseId: saved.courseId || defaultCourseId });
+  const labels = { courseId: COURSE_LABEL, batchName: "Batch name", startDate: "Start date", endDate: "End date", fee: "Fee" };
+  // A batch that already started (entered after the fact): past dates are offered and sent
+  const [backdated, setBackdated] = useState(false);
+  // True while the closing date is being typed (not picked from the calendar)
+  const typingClose = useRef(false);
+
+  // The browser's calendar fills in the current time; a closing date picked there closes at the end of that day
+  const changeClose = (value: string) => {
+    const picked = !form.values.registrationEndDate && value && !typingClose.current;
+    form.set("registrationEndDate")(picked ? `${value.slice(0, 10)}T23:59` : value);
+  };
+
+  const clearDates = () => {
+    form.set("registrationStartDate")("");
+    form.set("registrationEndDate")("");
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const v = form.values;
     // Dates are required for a new batch; older batches may have none, and an update leaves empty dates unchanged
     const errors = requiredErrors(v, editing ? ["courseId", "batchName", "fee"] : ["courseId", "batchName", "startDate", "endDate", "fee"], labels);
-    // New batches cannot start in the past; an existing batch keeps its dates
-    if (!editing && v.startDate && v.startDate < todayIso()) errors.startDate = "Start date cannot be in the past";
+    // A name is unique within its course (letter case and extra spaces do not count); the API answers 409 as well
+    const renamed = !editing || v.batchName.trim() !== saved.batchName || v.courseId !== saved.courseId;
+    if (renamed && v.batchName.trim() && batches.some((item) => item.id !== batch?.id && String(item.course?.id) === v.courseId && sameName(item.batchName, v.batchName))) {
+      errors.batchName = `A batch with this name already exists in this ${COURSE_LABEL}`;
+    }
+    // A new batch starts in the past only as a backdated entry; an existing batch keeps its dates
+    if (!editing && !backdated && v.startDate && v.startDate < todayIso()) errors.startDate = "Start date cannot be in the past. Tick “Backdated entry” to allow it.";
     if (v.startDate && v.endDate && v.endDate < v.startDate) errors.endDate = "End date cannot be before the start date";
     if (v.fee.trim() && (!/^\d+(\.\d{1,2})?$/.test(v.fee.trim()) || Number(v.fee) <= 0)) errors.fee = "Enter a fee greater than 0 (up to 2 decimals)";
     if (v.maxStudents.trim() && (!/^\d+$/.test(v.maxStudents.trim()) || Number(v.maxStudents) < 1)) errors.maxStudents = "Enter a whole number, 1 or more";
     if (editing && !v.status.trim()) errors.status = "Status is required";
-    const body = {
-      courseId: Number(v.courseId),
-      batchName: v.batchName.trim(),
-      startDate: v.startDate,
-      endDate: v.endDate,
-      fee: Number(v.fee),
-      maxStudents: optionalNumber(v.maxStudents),
+    const noDates = !v.registrationStartDate && !v.registrationEndDate;
+    (["registrationStartDate", "registrationEndDate"] as const).forEach((key) => {
+      if (isIncomplete(event.currentTarget, key)) errors[key] = "Enter the full date and time";
+      // The API removes both dates or neither
+      else if (saved[key] && !v[key] && !noDates) errors[key] = "One date cannot be removed on its own. Use “Clear dates” to remove both.";
+    });
+    if (v.registrationStartDate && v.registrationEndDate && v.registrationEndDate < v.registrationStartDate) {
+      errors.registrationEndDate = "Registration end date cannot be before the registration start date";
+    }
+
+    const changed = (key: keyof typeof saved) => v[key].trim() !== saved[key];
+    // A changed value, or undefined (= leave it as it is)
+    const text = (key: keyof typeof saved) => (changed(key) ? v[key].trim() || undefined : undefined);
+    const number = (key: keyof typeof saved) => optionalNumber(text(key) ?? "");
+    const update: BatchUpdateInput = {
+      courseId: number("courseId"),
+      batchName: text("batchName"),
+      startDate: text("startDate"),
+      endDate: text("endDate"),
+      fee: number("fee"),
+      maxStudents: number("maxStudents"),
+      status: text("status")?.toUpperCase(),
+      registrationStartDate: text("registrationStartDate"),
+      registrationEndDate: text("registrationEndDate"),
+      clearMaxStudents: saved.maxStudents && !v.maxStudents.trim() ? true : undefined,
+      clearRegistrationDates: (saved.registrationStartDate || saved.registrationEndDate) && noDates ? true : undefined,
     };
-    form.save(
+    if (editing && Object.keys(errors).length === 0 && Object.values(update).every((value) => value === undefined)) {
+      onClose();
+      return;
+    }
+    void form.save(
       errors,
       () =>
         editing
-          ? adminApi.batch.update(batch.id, { ...body, startDate: body.startDate || undefined, endDate: body.endDate || undefined, status: v.status.trim().toUpperCase() })
-          : adminApi.batch.create(body),
+          ? adminApi.batch.update(batch.id, update)
+          : adminApi.batch.create({
+              courseId: Number(v.courseId),
+              batchName: v.batchName.trim(),
+              startDate: v.startDate,
+              endDate: v.endDate,
+              fee: Number(v.fee),
+              maxStudents: optionalNumber(v.maxStudents),
+              registrationStartDate: v.registrationStartDate || undefined,
+              registrationEndDate: v.registrationEndDate || undefined,
+            }),
       editing ? "Batch updated." : "Batch added.",
       onSaved,
+      // 409: "A batch named '…' already exists in the course '…'"
+      (err): Record<string, string> => (err instanceof ApiError && err.status === 409 ? { batchName: err.message } : {}),
     );
   };
 
@@ -409,8 +492,8 @@ function BatchModal({ batch, courses, defaultCourseId, onClose, onSaved }: Batch
     <FormModal title={editing ? `Edit batch ${batch.batchName}` : "Add a batch"} onClose={onClose} onSubmit={submit} busy={form.busy} formError={form.formError} submitLabel={editing ? "Save changes" : "Add batch"}>
       <div className="admin-grid">
         <label>
-          Course *
-          <DropdownSelector ariaLabel="Course" value={form.values.courseId} onValueChange={form.set("courseId")} options={optionsOf(courses, (course) => course.name)} placeholder="Select course" />
+          {COURSE_LABEL} *
+          <DropdownSelector ariaLabel={COURSE_LABEL} value={form.values.courseId} onValueChange={form.set("courseId")} options={optionsOf(courses, (course) => course.name)} placeholder={`Select ${COURSE_LABEL}`} />
           <FieldMessage name="courseId" fields={form.fields} />
         </label>
         <label>
@@ -418,9 +501,18 @@ function BatchModal({ batch, courses, defaultCourseId, onClose, onSaved }: Batch
           <Input value={form.values.batchName} onChange={form.change("batchName")} />
           <FieldMessage name="batchName" fields={form.fields} />
         </label>
+        {!editing && (
+          <label className="batch-backdated admin-span-2">
+            <input type="checkbox" checked={backdated} onChange={(event) => setBackdated(event.target.checked)} />
+            <span>
+              Backdated entry
+              <small className="admin-subtext">Allows a start date in the past, for a batch that has already begun.</small>
+            </span>
+          </label>
+        )}
         <label>
           Start date{!editing && " *"}
-          <Input type="date" min={editing ? undefined : todayIso()} value={form.values.startDate} onChange={form.change("startDate")} />
+          <Input type="date" min={editing || backdated ? undefined : todayIso()} value={form.values.startDate} onChange={form.change("startDate")} />
           <FieldMessage name="startDate" fields={form.fields} />
         </label>
         <label>
@@ -433,11 +525,46 @@ function BatchModal({ batch, courses, defaultCourseId, onClose, onSaved }: Batch
           <Input inputMode="decimal" value={form.values.fee} onChange={form.change("fee")} />
           <FieldMessage name="fee" fields={form.fields} />
         </label>
+        <div className="admin-field">
+          <label>
+            Maximum students
+            <Input inputMode="numeric" value={form.values.maxStudents} onChange={form.change("maxStudents")} placeholder="No limit" />
+            <FieldMessage name="maxStudents" fields={form.fields} />
+          </label>
+          {form.values.maxStudents && (
+            <button type="button" className="admin-link" onClick={() => form.set("maxStudents")("")}>
+              No limit
+            </button>
+          )}
+        </div>
         <label>
-          Maximum students
-          <Input inputMode="numeric" value={form.values.maxStudents} onChange={form.change("maxStudents")} />
-          <FieldMessage name="maxStudents" fields={form.fields} />
+          Registration opens
+          <Input type="datetime-local" name="registrationStartDate" max="9999-12-31T23:59" value={form.values.registrationStartDate} onChange={form.change("registrationStartDate")} />
+          <small className="admin-subtext">India time. Empty = open immediately.</small>
+          <FieldMessage name="registrationStartDate" fields={form.fields} />
         </label>
+        <label>
+          Registration closes
+          <Input
+            type="datetime-local"
+            name="registrationEndDate"
+            min={form.values.registrationStartDate || undefined}
+            max="9999-12-31T23:59"
+            value={form.values.registrationEndDate}
+            onKeyDown={() => (typingClose.current = true)}
+            onPointerDown={() => (typingClose.current = false)}
+            onChange={(event) => changeClose(event.target.value)}
+          />
+          <small className="admin-subtext">India time. Empty = open until you close the batch.</small>
+          <FieldMessage name="registrationEndDate" fields={form.fields} />
+        </label>
+        {(form.values.registrationStartDate || form.values.registrationEndDate) && (
+          <div className="admin-field admin-span-2">
+            <button type="button" className="admin-link" onClick={clearDates}>
+              Clear dates
+            </button>
+          </div>
+        )}
         {editing && (
           <label>
             Status *

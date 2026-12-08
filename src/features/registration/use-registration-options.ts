@@ -101,20 +101,24 @@ export function useRegistrationOptions() {
     }
   }, []);
 
-  const loadBatches = useCallback(async (courseId: string) => {
+  // Always read afresh (a batch can fill up or close at any time). Answers with the list, or null when it could not be read.
+  const loadBatches = useCallback(async (courseId: string): Promise<InternshipBatch[] | null> => {
     const requestId = ++batchRequest.current;
     setBatches([]);
     setBatchError("");
     if (!courseId) {
       setBatchesLoading(false);
-      return;
+      return null;
     }
     setBatchesLoading(true);
     try {
-      const list = await masterDataApi.batches(Number(courseId));
-      if (requestId === batchRequest.current) setBatches(list);
+      const list = await masterDataApi.freshBatches(Number(courseId));
+      if (requestId !== batchRequest.current) return null;
+      setBatches(list);
+      return list;
     } catch (err) {
       if (requestId === batchRequest.current) setBatchError(messageOf(err, "Unable to load batches."));
+      return null;
     } finally {
       if (requestId === batchRequest.current) setBatchesLoading(false);
     }

@@ -203,12 +203,12 @@
   object-fit: cover;
 }
 
-/* Below the fixed site header (contact strip + navigation bar) */
+/* Below the fixed site header */
 body .verification-page {
   box-sizing: border-box;
   display: block;
   min-height: 100vh;
-  padding: calc(4rem + var(--site-strip, 0rem) + 1.5rem) 1rem 2rem;
+  padding: calc(4rem + 1.5rem) 1rem 2rem;
 }
 
 .verify-letter {

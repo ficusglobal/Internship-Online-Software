@@ -3,6 +3,7 @@ import { adminApi, type AdminDistrict, type AdminUniversity } from "../../lib/ad
 import { useAsync, type AsyncState } from "../../lib/use-async";
 import { ErrorState } from "../../shared/components/error-state";
 import { Skeleton, SkeletonRegion } from "../../shared/components/skeleton";
+import { COURSES_LABEL } from "../../constants/labels";
 import { Avatar, StatusBadge } from "./admin-ui";
 
 interface OverviewProps {
@@ -74,7 +75,7 @@ export function Overview({ name, universities, districts, mastersLoading, master
   const sessions = useAsync(() => adminApi.academicSessions().then((list) => list.length));
   const subjects = useAsync(() => adminApi.majorSubjects().then((list) => list.length));
   const recent = useAsync(() =>
-    adminApi.students({ size: 100 }).then((page) => [...page.rows].sort((a, b) => (b.registeredAt ?? "").localeCompare(a.registeredAt ?? "")).slice(0, 6)),
+    adminApi.students({ size: 6 }).then((page) => [...page.rows].sort((a, b) => (b.registeredAt ?? "").localeCompare(a.registeredAt ?? "")).slice(0, 6)),
   );
 
   const all = [students, enrolled, registered, consents, letters, colleges, courses, sessions, subjects, recent] as Array<AsyncState<unknown>>;
@@ -97,7 +98,7 @@ export function Overview({ name, universities, districts, mastersLoading, master
     { label: "Universities", state: mastersState, value: universities.length, section: "masters" },
     { label: "Districts", state: mastersState, value: districts.length, section: "masters" },
     { label: "Colleges", state: colleges, value: colleges.data?.length, section: "colleges" },
-    { label: "Courses", state: courses, value: courses.data, section: "courses" },
+    { label: COURSES_LABEL, state: courses, value: courses.data, section: "courses" },
     { label: "Academic sessions", state: sessions, value: sessions.data, section: "reference" },
     { label: "Major subjects", state: subjects, value: subjects.data, section: "reference" },
   ];

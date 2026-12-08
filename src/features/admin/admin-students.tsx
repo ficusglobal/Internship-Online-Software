@@ -1,24 +1,30 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, BookOpen, Building2, ExternalLink, Eye, FileCheck2, FileText, GraduationCap, LoaderCircle, Mail, MessageCircle, Phone, Search, UserRound } from "lucide-react";
+import { ArrowLeft, BookOpen, Building2, ExternalLink, Eye, FileCheck2, FileText, GraduationCap, LoaderCircle, Mail, MessageCircle, Pencil, Phone, Search, UserRound } from "lucide-react";
 import {
   acceptanceLetterApi,
   ApiError,
   authApi,
   consentApi,
+  masterDataApi,
   whatsappGroupApi,
   type AcceptanceLetter,
   type ConsentSummary,
   type StudentDetails,
   type StudentGroup,
 } from "../../lib/auth-api";
+import { adminApi, type StudentUpdateInput } from "../../lib/admin-api";
 import { openFile } from "../../lib/consent";
+import { useAsync } from "../../lib/use-async";
 import { toast } from "../../shared/components/toast";
 import { ErrorState } from "../../shared/components/error-state";
 import { Skeleton, SkeletonRegion } from "../../shared/components/skeleton";
-import { Button } from "../../shared/components/ui";
+import { Button, Input } from "../../shared/components/ui";
+import { DropdownSelector } from "../../shared/components/dropdown-selector";
+import { MOBILE_PATTERN } from "../registration/use-mobile-availability";
 import { StudentPhoto } from "../../shared/components/student-photo";
 import { DetailPill } from "../../shared/components/detail-pills";
-import { Avatar, CopyButton, describeError, FormAlert, Panel, StatusBadge } from "./admin-ui";
+import { COURSE_LABEL } from "../../constants/labels";
+import { Avatar, CopyButton, describeError, FieldMessage, FormAlert, FormModal, optionsOf, Panel, StatusBadge, useAdminForm, type FieldErrors } from "./admin-ui";
 
 const PAID_STATUSES = new Set(["ENROLLED", "IN_PROGRESS", "COMPLETED"]);
 
@@ -66,7 +72,8 @@ const GENDERS: Record<string, string> = { MALE: "Male", FEMALE: "Female", OTHER:
 // letter's QR code is the student id). Consent, letter and group use the "owner or admin" endpoints.
 // `initialId` comes from the URL (/admin/students/:studentId); `onLookup` puts a new search in the URL,
 // so a lookup can be bookmarked, shared and reached with the back button. `onBack` returns to the list.
-export function StudentsSection({ initialId = "", onLookup, onBack, showLookup = true, backLabel = "All students" }: { initialId?: string; onLookup?: (id: string) => void; onBack?: () => void; showLookup?: boolean; backLabel?: string }) {
+// `canEdit` (SUPER_ADMIN) offers the Edit form.
+export function StudentsSection({ initialId = "", onLookup, onBack, showLookup = true, backLabel = "All students", canEdit = false }: { canEdit?: boolean; initialId?: string; onLookup?: (id: string) => void; onBack?: () => void; showLookup?: boolean; backLabel?: string }) {
   const [id, setId] = useState(initialId);
   const [busy, setBusy] = useState(false);
   // A "no such student" answer is a normal outcome (plain message); anything else is a failed request (retryable)
@@ -74,6 +81,7 @@ export function StudentsSection({ initialId = "", onLookup, onBack, showLookup =
   const [failure, setFailure] = useState("");
   const [lastQuery, setLastQuery] = useState("");
   const [result, setResult] = useState<Lookup | null>(null);
+  const [editing, setEditing] = useState(false);
 
   const search = async (value: string) => {
     const query = value.trim();
@@ -86,6 +94,7 @@ export function StudentsSection({ initialId = "", onLookup, onBack, showLookup =
     setFailure("");
     setLastQuery(query);
     setResult(null);
+    setEditing(false);
     try {
       setResult(await lookUp(query));
     } catch (err) {
@@ -148,13 +157,120 @@ export function StudentsSection({ initialId = "", onLookup, onBack, showLookup =
       ) : failure ? (
         <ErrorState title="Couldn't load this student" message={failure} onRetry={() => void search(lastQuery)} />
       ) : (
-        result && <StudentProfileView result={result} onViewConsent={viewConsent} />
+        result && <StudentProfileView result={result} onViewConsent={viewConsent} onEdit={canEdit && result.student.id ? () => setEditing(true) : undefined} />
+      )}
+      {editing && result?.student.id && (
+        <EditStudentModal
+          studentId={result.student.id}
+          student={result.student}
+          onClose={() => setEditing(false)}
+          onSaved={(student) => {
+            setEditing(false);
+            // The answer is the whole record. It replaces the old one: a removed value is simply absent from it.
+            setResult((current) => current && { ...current, student });
+          }}
+        />
       )}
     </>
   );
 }
 
-function StudentProfileView({ result, onViewConsent }: { result: Lookup; onViewConsent: (registrationId: string) => void }) {
+const SAME_TEXT = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+
+// The field a message-only error of PATCH /admin/students/{id} belongs to
+const editErrorField = (err: unknown): FieldErrors => {
+  if (!(err instanceof ApiError) || (err.status !== 400 && err.status !== 409)) return {};
+  const key = /mobile/i.test(err.message) ? "mobileNo" : /subject/i.test(err.message) ? "majorSubjectId" : /father/i.test(err.message) ? "fatherName" : /full name/i.test(err.message) ? "fullName" : "";
+  return key ? { [key]: err.message } : {};
+};
+
+const NAME_MAX = 150;
+
+interface EditStudentModalProps {
+  studentId: string;
+  student: Partial<StudentDetails>;
+  onClose: () => void;
+  onSaved: (student: Partial<StudentDetails>) => void;
+}
+
+// Corrects the name, father's name, mobile number and major subject; only what changed is sent
+function EditStudentModal({ studentId, student, onClose, onSaved }: EditStudentModalProps) {
+  const subjects = useAsync(() => masterDataApi.majorSubjects());
+  const saved = { fullName: student.fullName ?? "", fatherName: student.fatherName ?? "", mobileNo: student.mobileNo ?? "" };
+  // majorSubjectId stays "" until another subject is chosen (the record carries only the subject's name)
+  const form = useAdminForm({ ...saved, majorSubjectId: "" });
+  const current = subjects.data?.find((item) => student.majorSubject && SAME_TEXT(item.name, student.majorSubject));
+  const subjectId = form.values.majorSubjectId || (current ? String(current.id) : "");
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const v = form.values;
+    const body: StudentUpdateInput = {};
+    if (v.fullName.trim() !== saved.fullName) body.fullName = v.fullName.trim();
+    if (v.fatherName.trim() !== saved.fatherName) body.fatherName = v.fatherName.trim();
+    if (v.mobileNo.trim() !== saved.mobileNo) body.mobileNo = v.mobileNo.trim();
+    if (v.majorSubjectId && v.majorSubjectId !== String(current?.id)) body.majorSubjectId = Number(v.majorSubjectId);
+
+    const errors: FieldErrors = {};
+    if (body.fullName === "") errors.fullName = "Full name cannot be empty";
+    if ((body.fullName?.length ?? 0) > NAME_MAX) errors.fullName = `Full name can be at most ${NAME_MAX} characters`;
+    if ((body.fatherName?.length ?? 0) > NAME_MAX) errors.fatherName = `Father's name can be at most ${NAME_MAX} characters`;
+    if (body.mobileNo !== undefined && !MOBILE_PATTERN.test(body.mobileNo)) errors.mobileNo = "Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9";
+
+    if (Object.keys(body).length === 0) {
+      onClose();
+      return;
+    }
+    let updated: Partial<StudentDetails> = {};
+    void form.save(
+      errors,
+      async () => {
+        updated = await adminApi.updateStudent(studentId, body);
+      },
+      "Student details updated.",
+      () => onSaved(updated),
+      editErrorField,
+    );
+  };
+
+  return (
+    <FormModal title="Edit student details" description="The acceptance letter and its QR page show the corrected name at once." onClose={onClose} onSubmit={submit} busy={form.busy} formError={form.formError} submitLabel="Save changes">
+      {subjects.error && <FormAlert message={`Major subjects could not be loaded: ${subjects.error}`} onRetry={subjects.reload} />}
+      <div className="admin-grid">
+        <label>
+          Full name *
+          <Input value={form.values.fullName} onChange={form.change("fullName")} />
+          <FieldMessage name="fullName" fields={form.fields} />
+        </label>
+        <label>
+          Father's name
+          <Input value={form.values.fatherName} onChange={form.change("fatherName")} />
+          <FieldMessage name="fatherName" fields={form.fields} />
+        </label>
+        <label>
+          Mobile number *
+          <Input inputMode="numeric" value={form.values.mobileNo} onChange={form.change("mobileNo")} />
+          <small className="admin-subtext">The student signs in with the new number straight away.</small>
+          <FieldMessage name="mobileNo" fields={form.fields} />
+        </label>
+        <label>
+          Major subject
+          <DropdownSelector
+            ariaLabel="Major subject"
+            value={subjectId}
+            onValueChange={form.set("majorSubjectId")}
+            disabled={!subjects.data}
+            options={optionsOf((subjects.data ?? []).filter((item) => item.isActive !== false || item.id === current?.id), (item) => item.name)}
+            placeholder={subjects.loading ? "Loading subjects…" : student.majorSubject || "Select major subject"}
+          />
+          <FieldMessage name="majorSubjectId" fields={form.fields} />
+        </label>
+      </div>
+    </FormModal>
+  );
+}
+
+function StudentProfileView({ result, onViewConsent, onEdit }: { result: Lookup; onViewConsent: (registrationId: string) => void; onEdit?: () => void }) {
   const student = result.student;
   const address = [student.collegeAddress, student.city, student.state, student.pincode].filter((part) => part?.trim()).join(", ");
   const department = student.departmentName ?? [student.department, student.departmentOther].filter(Boolean).join(" · ");
@@ -171,6 +287,11 @@ function StudentProfileView({ result, onViewConsent }: { result: Lookup; onViewC
           <div className="student-hero-title">
             <h2>{student.fullName ?? "Student"}</h2>
             <StatusBadge status={student.registrationStatus} />
+            {onEdit && (
+              <Button type="button" className="button-outline" onClick={onEdit}>
+                <Pencil size={15} /> Edit
+              </Button>
+            )}
           </div>
           <p className="student-hero-sub">{[student.courseName, student.batchName].filter(Boolean).join(" · ") || "No internship selected"}</p>
           <ul className="student-hero-contact">
@@ -285,7 +406,7 @@ function StudentProfileView({ result, onViewConsent }: { result: Lookup; onViewC
         </InfoCard>
 
         <InfoCard icon={<BookOpen size={16} />} title="Internship">
-          <DetailPill label="Course" value={student.courseName} />
+          <DetailPill label={COURSE_LABEL} value={student.courseName} />
           <DetailPill label="Batch" value={student.batchName} />
           <DetailPill label="Internship registration no." value={student.internshipRegistrationNumber} />
           <DetailPill label="Status" value={student.registrationStatus ? <StatusBadge status={student.registrationStatus} /> : undefined} />

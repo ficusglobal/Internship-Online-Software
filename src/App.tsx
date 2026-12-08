@@ -49,7 +49,7 @@ function Cafe({ session, name, onLogout }: { session: StoredSession | null; name
   const navigate = useNavigate();
   return (
     <RequireRole session={session} role="cyber-cafe">
-      <CyberCafeWorkspace name={name} section={section ?? ""} studentId={studentId} onNavigate={(path) => navigate(path)} onLogout={onLogout} />
+      <CyberCafeWorkspace name={name} verifiedAtSignIn={session?.cafeVerified} section={section ?? ""} studentId={studentId} onNavigate={(path) => navigate(path)} onLogout={onLogout} />
     </RequireRole>
   );
 }
@@ -99,9 +99,9 @@ function AppRoutes() {
         view={view}
         theme={theme}
         setTheme={setTheme}
-        onAuthenticated={(role, signedInName, registration, accountRole) => {
+        onAuthenticated={(role, signedInName, registration, accountRole, cafeVerified) => {
           // Built from the response (not re-read from storage, which can be blocked in private mode)
-          const next: StoredSession = { role, accountRole, name: signedInName ?? "", expiresAt: Number.MAX_SAFE_INTEGER };
+          const next: StoredSession = { role, accountRole, name: signedInName ?? "", cafeVerified, expiresAt: Number.MAX_SAFE_INTEGER };
           setSession(next);
           setRegistrationSnapshot(next.role === "student" ? registration : undefined);
           const from = (location.state as LocationState | null)?.from;

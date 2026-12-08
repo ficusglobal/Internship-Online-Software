@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { adminApi } from "../../lib/admin-api";
 import { masterDataApi } from "../../lib/auth-api";
-import { loadAllRows, type AdminStudentRow, type StudentFilters, type StudentPage } from "../../lib/student-page";
+import { type AdminStudentRow, type StudentFilters, type StudentPage } from "../../lib/student-page";
 import { useAsync } from "../../lib/use-async";
 import { useUrlPaging, useUrlSearch, useUrlState } from "../../lib/use-url-state";
 import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { ErrorState } from "../../shared/components/error-state";
 import { Pagination } from "../../shared/components/pagination";
 import { describeError, EmptyState, FormAlert, optionalNumber, optionsOf, Panel, SearchInput } from "./admin-ui";
+import { COURSE_LABEL } from "../../constants/labels";
 import { StudentTable, StudentTableSkeleton } from "./student-table";
 
 interface Option {
@@ -23,6 +24,11 @@ export interface FilterSource {
   courses: () => Promise<Option[]>;
   batches: (courseId?: number) => Promise<Option[]>;
 }
+
+// The date-range filter is checked here first; the backend answers 400 for it
+const BAD_RANGE = "The To date cannot be before the From date.";
+
+const NO_FILTERS = { status: "", university: "", college: "", course: "", batch: "", subject: "", from: "", to: "", registeredBy: "" };
 
 export const adminFilterSource: FilterSource = {
   universities: () => adminApi.universities(),
@@ -64,20 +70,24 @@ const REGISTERED_BY_OPTIONS = [
   { value: "CYBER_CAFE", label: "Any cyber cafe" },
 ];
 
-// Sort choices of the list. The server lists newest first; names are sorted here over the whole list.
-const SORT_OPTIONS = [
-  { value: "", label: "Name A–Z" },
-  { value: "za", label: "Name Z–A" },
-  { value: "new", label: "Newest first" },
-];
-
-const compareNames = (a: AdminStudentRow, b: AdminStudentRow) => {
-  const left = a.studentName?.trim() ?? "";
-  const right = b.studentName?.trim() ?? "";
-  // Students without a name go last
-  if (!left || !right) return left ? -1 : right ? 1 : 0;
-  return left.localeCompare(right, undefined, { sensitivity: "base", numeric: true });
-};
+// A date box that applies only complete dates: while a year is being typed the browser reports 0002, 0020, 0202 …
+function DateFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  return (
+    <input
+      type="date"
+      max="9999-12-31"
+      value={text}
+      onChange={(event) => {
+        const next = event.target.value;
+        setText(next);
+        const complete = next ? next >= "1900" : !event.target.validity.badInput;
+        if (complete && next !== value) onChange(next);
+      }}
+    />
+  );
+}
 
 interface StudentListPanelProps {
   title: string;
@@ -97,19 +107,17 @@ interface StudentListPanelProps {
   fill?: boolean;
 }
 
-// One student list for every role: filters (status, university, college, course, batch, registered by), search,
+// One student list for every role: filters (status, university, college, course, batch, major subject,
+// registration dates, registered by), search,
 // paging and page size are all in the URL (?status=ENROLLED&college=3&q=ravi&page=2&size=50), and the server does
 // the filtering, so any page of any size can be opened from a link.
 export function StudentListPanel({ title, text, fetchPage, fixed, source, showRegisteredBy = false, onOpen, actions, refreshKey = "", emptyText, fill = false }: StudentListPanelProps) {
-  const [filters, setFilters] = useUrlState({ status: "", university: "", college: "", course: "", batch: "", registeredBy: "" });
-  // ?sort= : empty = name A-Z (the whole list is read and sorted here), za = Z-A, new = the server's order (newest first)
-  const [{ sort }, setSortState] = useUrlState({ sort: "" });
-  const serverOrder = sort === "new";
-  const [allRows, setAllRows] = useState<AdminStudentRow[] | null>(null);
+  const [filters, setFilters] = useUrlState(NO_FILTERS);
   const search = useUrlSearch();
   const { page, pageSize, setPage, setPageSize } = useUrlPaging();
   const [reloadKey, setReloadKey] = useState(0);
   const [result, setResult] = useState<StudentPage | null>(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const latest = useRef(0);
   const sourceRef = useRef(source);
@@ -118,11 +126,13 @@ export function StudentListPanel({ title, text, fetchPage, fixed, source, showRe
   fetchRef.current = fetchPage;
 
   // Filter choices: universities and courses once, colleges for the chosen university, batches for the chosen course
-  const base = useAsync(() => Promise.all([sourceRef.current.universities(), sourceRef.current.courses()]), []);
+  const base = useAsync(() => Promise.all([sourceRef.current.universities(), sourceRef.current.courses(), masterDataApi.majorSubjects()]), []);
   const colleges = useAsync(() => sourceRef.current.colleges(optionalNumber(filters.university)), [filters.university]);
   const batches = useAsync(() => sourceRef.current.batches(optionalNumber(filters.course)), [filters.course]);
   const optionsError = base.error || colleges.error || batches.error;
-  const [universities, courses] = base.data ?? [[], []];
+  const [universities, courses, subjects] = base.data ?? [[], [], []];
+  // Dates are YYYY-MM-DD, so they compare as text
+  const badRange = Boolean(filters.from && filters.to && filters.to < filters.from);
 
   const fixedKey = JSON.stringify(fixed ?? {});
   const baseFilters = (): StudentFilters => ({
@@ -134,47 +144,41 @@ export function StudentListPanel({ title, text, fetchPage, fixed, source, showRe
     collegeId: optionalNumber(filters.college),
     courseId: optionalNumber(filters.course),
     batchId: optionalNumber(filters.batch),
+    majorSubjectId: optionalNumber(filters.subject),
+    fromDate: filters.from || undefined,
+    toDate: filters.to || undefined,
   });
 
-  // Server order (newest first): one page per request
+  // The server does the paging: each request asks for one page of the chosen size (newest students first)
   useEffect(() => {
-    if (!serverOrder) return;
     const request = ++latest.current;
     setError("");
-    setResult(null);
+    setLoading(true);
+    if (badRange) {
+      setResult(null);
+      return;
+    }
     fetchRef
       .current({ ...baseFilters(), page, size: pageSize })
-      .then((next) => request === latest.current && setResult(next))
-      .catch((err: unknown) => request === latest.current && setError(describeError(err).message));
+      .then((next) => {
+        if (request !== latest.current) return;
+        // Past the last page (a smaller list, an old link): open the last one
+        const lastPage = Math.max(0, (next.totalPages ?? 1) - 1);
+        if (next.rows.length === 0 && next.totalPages !== undefined && page > lastPage) {
+          setPage(lastPage);
+          return;
+        }
+        // A backend that sends the whole list at once (no paging) is cut here
+        setResult(next.clientPaged ? { ...next, rows: next.rows.slice(page * pageSize, (page + 1) * pageSize) } : next);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (request !== latest.current) return;
+        setResult(null);
+        setError(describeError(err).message);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverOrder, fixedKey, search.query, filters, page, pageSize, reloadKey, refreshKey]);
-
-  // Alphabetical: the whole filtered list is read once (not again for page or size changes) and sorted here
-  useEffect(() => {
-    if (serverOrder) return;
-    const request = ++latest.current;
-    setError("");
-    setAllRows(null);
-    loadAllRows(fetchRef.current, baseFilters())
-      .then((rows) => request === latest.current && setAllRows(rows))
-      .catch((err: unknown) => request === latest.current && setError(describeError(err).message));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverOrder, fixedKey, search.query, filters, reloadKey, refreshKey]);
-
-  // What the table shows: a server page, or a slice of the sorted list
-  const sorted = useMemo(() => {
-    if (serverOrder || allRows === null) return null;
-    const rows = [...allRows].sort(compareNames);
-    return sort === "za" ? rows.reverse() : rows;
-  }, [serverOrder, allRows, sort]);
-  const shownResult: StudentPage | null = serverOrder
-    ? result
-    : sorted && {
-        rows: sorted.slice(page * pageSize, (page + 1) * pageSize),
-        total: sorted.length,
-        totalPages: Math.max(1, Math.ceil(sorted.length / pageSize)),
-        clientPaged: false,
-      };
+  }, [fixedKey, search.query, filters, page, pageSize, reloadKey, refreshKey]);
 
   // A changed filter goes back to the first page; a changed parent filter clears its dependent one
   const setFilter = (key: keyof typeof filters) => (value: string) => {
@@ -192,7 +196,7 @@ export function StudentListPanel({ title, text, fetchPage, fixed, source, showRe
   }, [search.query]);
 
   const anyFilter = Object.values(filters).some(Boolean) || Boolean(search.query);
-  const rows: AdminStudentRow[] = shownResult ? shownResult.rows : [];
+  const rows: AdminStudentRow[] = result ? result.rows : [];
 
   return (
     <Panel title={title} text={text} actions={actions} fill={fill}>
@@ -216,12 +220,24 @@ export function StudentListPanel({ title, text, fetchPage, fixed, source, showRe
           <DropdownSelector ariaLabel="College" value={filters.college} onValueChange={setFilter("college")} options={optionsOf(colleges.data ?? [], (item) => item.name, "All colleges")} />
         </label>
         <label>
-          Course
-          <DropdownSelector ariaLabel="Course" value={filters.course} onValueChange={setFilter("course")} options={optionsOf(courses, (item) => item.name, "All courses")} />
+          {COURSE_LABEL}
+          <DropdownSelector ariaLabel={COURSE_LABEL} value={filters.course} onValueChange={setFilter("course")} options={optionsOf(courses, (item) => item.name, "All")} />
         </label>
         <label>
           Batch
           <DropdownSelector ariaLabel="Batch" value={filters.batch} onValueChange={setFilter("batch")} options={optionsOf(batches.data ?? [], (item) => item.name, "All batches")} />
+        </label>
+        <label>
+          Major subject
+          <DropdownSelector ariaLabel="Major subject" value={filters.subject} onValueChange={setFilter("subject")} options={optionsOf(subjects, (item) => item.name, "All subjects")} />
+        </label>
+        <label>
+          Registered from
+          <DateFilter value={filters.from} onChange={setFilter("from")} />
+        </label>
+        <label>
+          Registered to
+          <DateFilter value={filters.to} onChange={setFilter("to")} />
         </label>
         <label>
           Status
@@ -233,25 +249,13 @@ export function StudentListPanel({ title, text, fetchPage, fixed, source, showRe
             <DropdownSelector ariaLabel="Registered by" value={filters.registeredBy} onValueChange={setFilter("registeredBy")} options={REGISTERED_BY_OPTIONS} />
           </label>
         )}
-        <label>
-          Sort by
-          <DropdownSelector
-            ariaLabel="Sort by"
-            value={sort}
-            onValueChange={(value) => {
-              setPage(0);
-              setSortState({ sort: value });
-            }}
-            options={SORT_OPTIONS}
-          />
-        </label>
         <SearchInput value={search.input} onChange={search.setInput} placeholder="Search name, email or mobile" label="Search students" />
         {anyFilter && (
           <button
             type="button"
             className="admin-link"
             onClick={() => {
-              setFilters({ status: "", university: "", college: "", course: "", batch: "", registeredBy: "" });
+              setFilters(NO_FILTERS);
               search.setInput("");
               setPage(0);
             }}
@@ -261,9 +265,11 @@ export function StudentListPanel({ title, text, fetchPage, fixed, source, showRe
         )}
       </div>
 
-      {error ? (
+      {badRange ? (
+        <FormAlert message={BAD_RANGE} />
+      ) : error ? (
         <ErrorState title="Couldn't load students" message={error} onRetry={() => setReloadKey((key) => key + 1)} />
-      ) : shownResult === null ? (
+      ) : loading || result === null ? (
         <StudentTableSkeleton rows={pageSize} showRegisteredBy={showRegisteredBy} />
       ) : rows.length === 0 ? (
         <EmptyState text={page > 0 ? "No more students." : anyFilter ? "No students match these filters." : emptyText} />
@@ -271,12 +277,13 @@ export function StudentListPanel({ title, text, fetchPage, fixed, source, showRe
         <StudentTable rows={rows} onOpen={onOpen} showRegisteredBy={showRegisteredBy && !fixed?.cyberCafeId} />
       )}
 
-      {shownResult && (
+      {/* Stays in place while the next page loads */}
+      {result && !error && (
         <Pagination
           page={page}
           pageSize={pageSize}
-          total={shownResult.total}
-          totalPages={shownResult.totalPages}
+          total={result.total}
+          totalPages={result.totalPages}
           hasNext={rows.length === pageSize}
           onPageChange={setPage}
           onPageSizeChange={setPageSize}

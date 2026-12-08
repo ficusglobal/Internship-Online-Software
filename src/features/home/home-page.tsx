@@ -1,9 +1,13 @@
-import { ArrowRight, BadgeCheck, CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Clock, CreditCard, FileCheck2, GraduationCap, Handshake, Landmark, Mail, MapPin, MessageCircle, Phone, QrCode, ShieldCheck, Smartphone, Sparkles, Store, UserCheck, Wallet } from "lucide-react";
+import { ArrowRight, BadgeCheck, CalendarCheck, ChevronDown, Clock, CreditCard, FileCheck2, GraduationCap, Handshake, Landmark, type LucideIcon, Mail, MapPin, MessageCircle, Phone, QrCode, Smartphone, Store, UserCheck, Wallet } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
+import { COURSES_LABEL, COURSE_LABEL } from "../../constants/labels";
+import { Link, useLocation } from "react-router-dom";
+// Photos from Unsplash (free to use, no credit needed): photo-1571260899304-425eee4c7efc, photo-1531482615713-2afd69097998
+import cafeImage from "../../assets/banner-cafe.webp";
+import studentImage from "../../assets/banner-student.webp";
+import { paths } from "../../lib/routes";
 import { preload } from "../../lib/screens";
 import { useAsync } from "../../lib/use-async";
-import { formatCurrency } from "../../lib/utils";
 import { BrandLogo } from "../../shared/components/brand-logo";
 import { ErrorState } from "../../shared/components/error-state";
 import { Skeleton } from "../../shared/components/skeleton";
@@ -24,12 +28,7 @@ const formatDate = (value?: string) => {
   return year && month && day ? `${day}-${month}-${year}` : "";
 };
 
-// How long each slide stays (ms)
-const SLIDE_MS = 4500;
-
-const priceOf = (course: CatalogCourse) => (course.fee !== undefined ? formatCurrency(course.fee) : "Fee soon");
-
-// The home page: banner with a sliding course card, the course list, features, the cyber cafe partner banner and FAQs.
+// The home page: banner (students and cyber cafes as sliding tabs), the course list, features, the cyber cafe partner banner and FAQs.
 // The navigation bar is rendered by the caller (it is shared with the other public pages).
 export function HomePage({ onRegister, onLogin, onCafeRegister, onCafeLogin }: HomePageProps) {
   const catalog = useAsync(loadCatalog);
@@ -47,199 +46,231 @@ export function HomePage({ onRegister, onLogin, onCafeRegister, onCafeLogin }: H
 
   return (
     <div className="home">
-      <Hero courses={courses} loading={catalog.loading} failed={Boolean(catalog.error)} onRegister={onRegister} onLogin={onLogin} />
+      <Hero onRegister={onRegister} onLogin={onLogin} onCafeRegister={onCafeRegister} onCafeLogin={onCafeLogin} />
       <CoursesSection catalog={catalog} courses={courses} onRegister={onRegister} />
       <FeaturesSection />
       <PartnerBanner onCafeRegister={onCafeRegister} onCafeLogin={onCafeLogin} />
       <FaqSection />
-      <footer className="home-footer" id="contact">
-        <div className="home-wrap home-footer-inner">
-          <BrandLogo tagline />
-          <p>
-            <span>
-              <Mail size={14} /> ficusglobal18@gmail.com
-            </span>
-            <span>
-              <Phone size={14} /> 7654441009
-            </span>
-            <span>
-              <MapPin size={14} /> C-6, Central, Ashoka, Argora, Ranchi, Jharkhand
-            </span>
-          </p>
-          <small>© 2026 Ficus Global. All rights reserved.</small>
-        </div>
-      </footer>
+      <HomeFooter onRegister={onRegister} onLogin={onLogin} onCafeRegister={onCafeRegister} onCafeLogin={onCafeLogin} />
     </div>
   );
 }
 
-// ---------------------------------------------------------------- banner and sliding course card
+// ---------------------------------------------------------------- footer
 
-function Hero({ courses, loading, failed, onRegister, onLogin }: { courses: CatalogCourse[]; loading: boolean; failed: boolean; onRegister: () => void; onLogin: () => void }) {
+const CONTACTS: Array<{ icon: LucideIcon; label: string; value: string; href?: string }> = [
+  { icon: Mail, label: "Email", value: "training@ficusglobal.com", href: "mailto:training@ficusglobal.com" },
+  { icon: Phone, label: "Phone", value: "7654441009", href: "tel:+917654441009" },
+  { icon: MessageCircle, label: "WhatsApp", value: "Chat with support", href: "https://wa.me/917654441009" },
+  { icon: MapPin, label: "Address", value: "C-6, Central, Ashoka, Argora, Ranchi, Jharkhand" },
+];
+
+function HomeFooter({ onRegister, onLogin, onCafeRegister, onCafeLogin }: HomePageProps) {
   return (
-    <section className="home-hero">
-      <div className="home-hero-glow" aria-hidden="true" />
-      <div className="home-wrap home-hero-grid">
-        <div className="home-hero-copy">
-          <span className="home-kicker">
-            <Sparkles size={14} /> Internship programme
-          </span>
-          <h1>
-            Build real skills with an <em>industry internship</em>
-          </h1>
-          <p>
-            Pick a course, register online, pay securely and get your acceptance letter in minutes — verified by a QR code that any college can scan.
-          </p>
-          <p className="home-hindi" lang="hi">
-            कोर्स चुनें, ऑनलाइन पंजीकरण करें, सुरक्षित भुगतान करें और मिनटों में स्वीकृति पत्र पाएं।
-          </p>
-          <div className="home-cta">
-            <button type="button" className="home-btn is-primary" onClick={onRegister} onPointerEnter={() => preload("registration")} onFocus={() => preload("registration")}>
-              Enroll now <ArrowRight size={16} />
-            </button>
-            <button type="button" className="home-btn is-ghost" onClick={onLogin}>
-              Student login
-            </button>
-          </div>
-          <ul className="home-trust">
-            <li>
-              <BadgeCheck size={16} /> Acceptance letter with QR
-            </li>
-            <li>
-              <ShieldCheck size={16} /> Secure Razorpay payment
-            </li>
-            <li>
-              <FileCheck2 size={16} /> Fully online
-            </li>
-          </ul>
+    <footer className="home-footer" id="contact">
+      <div className="home-wrap home-footer-grid">
+        <div className="home-footer-about">
+          <BrandLogo tagline light />
+          <p>Online internship registration with consent letter, secure payment and a QR-verified acceptance letter.</p>
         </div>
-
-        <CourseSlider courses={courses} loading={loading} failed={failed} onRegister={onRegister} />
+        <nav aria-label="Students">
+          <h3>Students</h3>
+          <button type="button" onClick={onRegister}>Sign up</button>
+          <button type="button" onClick={onLogin}>Sign in</button>
+          <Link to={`${paths.home}#courses`}>{COURSES_LABEL}</Link>
+          <Link to={`${paths.home}#faq`}>FAQ</Link>
+        </nav>
+        <nav aria-label="Cyber cafes">
+          <h3>Cyber cafes</h3>
+          <button type="button" onClick={onCafeRegister}>Sign up</button>
+          <button type="button" onClick={onCafeLogin}>Sign in</button>
+          <Link to={`${paths.home}#features`}>Features</Link>
+        </nav>
+        <section className="home-footer-contact" aria-label="Contact us">
+          <h3>Contact us</h3>
+          <ul>
+            {CONTACTS.map(({ icon: Icon, label, value, href }) => {
+              const content = (
+                <>
+                  <Icon size={18} />
+                  <span>
+                    <small>{label}</small>
+                    {value}
+                  </span>
+                </>
+              );
+              return (
+                <li key={label}>
+                  {href ? (
+                    <a href={href} {...(href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+                      {content}
+                    </a>
+                  ) : (
+                    <div>{content}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       </div>
-    </section>
+      <div className="home-wrap home-footer-bottom">
+        <small>© 2026 Ficus Global. All rights reserved.</small>
+      </div>
+    </footer>
   );
 }
 
-// The summary card: a short line about the programme and a slider of the available courses (auto-advances, pauses on hover)
-function CourseSlider({ courses, loading, failed, onRegister }: { courses: CatalogCourse[]; loading: boolean; failed: boolean; onRegister: () => void }) {
-  const [index, setIndex] = useState(0);
-  const paused = useRef(false);
-  const count = courses.length;
+// ---------------------------------------------------------------- banner
 
+// How long a slide stays before the next one comes in (ms)
+const SLIDE_MS = 2000;
+
+interface BannerSlide {
+  key: string;
+  name: string;
+  image: string;
+  imageAlt: string;
+  title: ReactNode;
+  text: string;
+  hindi: string;
+  points: string[];
+  primary: { label: string; onClick: () => void; onIntent?: () => void };
+  secondary: { label: string; onClick: () => void };
+}
+
+// The banner: two tabs (students, cyber cafes) that slide between a photo with details and buttons. It moves on by
+// itself until the visitor picks a tab or swipes; it waits while the pointer or the keyboard focus is on it.
+function Hero({ onRegister, onLogin, onCafeRegister, onCafeLogin }: HomePageProps) {
+  // `move` is how the slide came in: "next" from the right, "back" from the left, none on the first view
+  const [{ index, move }, setSlide] = useState<{ index: number; move?: "next" | "back" }>({ index: 0 });
+  const hovered = useRef(false);
+  const focused = useRef(false);
+  const swipeFrom = useRef<{ x: number; y: number } | null>(null);
+  const panels = useRef<Array<HTMLDivElement | null>>([]);
+
+  const slides: BannerSlide[] = [
+    {
+      key: "student",
+      name: "Students",
+      image: studentImage,
+      imageAlt: "Indian college students studying together on campus",
+      title: <>Start your <em>internship journey</em></>,
+      text: "Choose your Purposed Course, register online and download an acceptance letter that any college can verify by QR code.",
+      hindi: "कोर्स चुनें, पंजीकरण करें और मिनटों में स्वीकृति पत्र पाएं।",
+      points: ["Acceptance letter with QR", "Secure online payment", "Certificate on completion", "Fully online"],
+      primary: { label: "Enroll now", onClick: onRegister, onIntent: () => preload("registration") },
+      secondary: { label: "Login", onClick: onLogin },
+    },
+    {
+      key: "cafe",
+      name: "Cyber cafes",
+      image: cafeImage,
+      imageAlt: "A man working at a computer, with Indian flags on the desk behind",
+      title: <>Become a <em>cyber cafe partner</em></>,
+      text: "Register students from your own shop, take their payment online, print their letters and track everyone in your dashboard.",
+      hindi: "अपनी दुकान से विद्यार्थियों का पंजीकरण करें और पत्र प्रिंट करें।",
+      points: ["Register from your shop", "Secure online payment", "Print letters instantly", "Track every student"],
+      primary: { label: "Register", onClick: onCafeRegister },
+      secondary: { label: "Login", onClick: onCafeLogin },
+    },
+  ];
+  const count = slides.length;
+
+  // Slides on its own every SLIDE_MS, always forward. It waits only while the mouse is on a slide's buttons (so a click
+  // never lands on the other slide's button) or the keyboard is in the banner. A swipe or a dot restarts the wait
   useEffect(() => {
-    if (count < 2) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setInterval(() => {
-      if (!paused.current) setIndex((current) => (current + 1) % count);
+      if (!hovered.current && !focused.current && !document.hidden) setSlide((current) => ({ index: (current.index + 1) % count, move: "next" }));
     }, SLIDE_MS);
     return () => window.clearInterval(timer);
-  }, [count]);
+  }, [index, count]);
 
+  // The slide that is out of view cannot be tabbed to or read out (React 18 has no `inert` prop)
   useEffect(() => {
-    if (index >= count && count > 0) setIndex(0);
-  }, [count, index]);
-
-  const go = (next: number) => setIndex((next + count) % count);
+    panels.current.forEach((panel, position) => panel?.toggleAttribute("inert", position !== index));
+  }, [index]);
 
   return (
-    <aside
-      className="home-slider"
-      aria-label="Available courses"
-      onMouseEnter={() => (paused.current = true)}
-      onMouseLeave={() => (paused.current = false)}
-      onFocus={() => (paused.current = true)}
-      onBlur={() => (paused.current = false)}
+    <section
+      className="hp-banner"
+      aria-roledescription="carousel"
+      aria-label="Students and cyber cafes"
+      onFocus={(event) => (focused.current = event.target.matches(":focus-visible"))}
+      onBlur={() => (focused.current = false)}
     >
-      <div className="home-slider-glow" aria-hidden="true" />
-      <div className="home-slider-top">
-        <span className="home-live">
-          <i aria-hidden="true" /> Admissions open
-        </span>
-        {count > 1 && (
-          <span className="home-count" aria-hidden="true">
-            {index + 1} / {count}
-          </span>
-        )}
-      </div>
-      <header>
-        <span className="home-slider-icon">
-          <GraduationCap size={22} />
-        </span>
-        <div>
-          <h2>Available courses</h2>
-          <p>Short, practical internships with an acceptance letter on payment.</p>
-        </div>
-      </header>
-
-      {loading ? (
-        <div className="home-slide-skeleton" role="status" aria-busy="true" aria-label="Loading courses">
-          <Skeleton height={18} width="40%" />
-          <Skeleton height={26} width="85%" />
-          <Skeleton height={14} />
-          <Skeleton height={14} width="70%" />
-        </div>
-      ) : failed || count === 0 ? (
-        <div className="home-slide-empty">
-          <p>{failed ? "We could not load the courses right now." : "New courses are coming soon."}</p>
-        </div>
-      ) : (
-        <>
-          <div className="home-slides" aria-live="polite">
-            <div className="home-slides-track" style={{ transform: `translateX(-${index * 100}%)` }}>
-              {courses.map((course, position) => (
-                <article className={`home-slide tone-${position % 4}`} key={course.id} aria-hidden={position !== index} aria-label={`${position + 1} of ${count}: ${course.name}`}>
-                  <span className="home-slide-mark" aria-hidden="true">
-                    {course.code}
-                  </span>
-                  <span className="home-chip">{course.code}</span>
-                  <h3>{course.name}</h3>
-                  <p>{course.description || "Hands-on training with a certificate and acceptance letter."}</p>
-                  <div className="home-slide-meta">
-                    {course.hours ? (
-                      <span>
-                        <Clock size={13} /> {course.hours} hours
-                      </span>
-                    ) : null}
-                    {course.nextStart ? (
-                      <span>
-                        <CalendarCheck size={13} /> Starts {formatDate(course.nextStart)}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="home-slide-foot">
-                    <div>
-                      <small>Fee</small>
-                      <strong>{priceOf(course)}</strong>
+      <div className="home-wrap">
+        <div
+          className="hp-slides"
+          onTouchStart={(event) => (swipeFrom.current = { x: event.touches[0].clientX, y: event.touches[0].clientY })}
+          onTouchEnd={(event) => {
+            const from = swipeFrom.current;
+            swipeFrom.current = null;
+            if (!from) return;
+            const dx = event.changedTouches[0].clientX - from.x;
+            const dy = event.changedTouches[0].clientY - from.y;
+            // A sideways swipe, not a scroll
+            if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+            const step = dx < 0 ? 1 : count - 1;
+            setSlide({ index: (index + step) % count, move: dx < 0 ? "next" : "back" });
+          }}
+        >
+          <div className="hp-track" data-move={move}>
+            {slides.map((slide, position) => {
+              // The page's main heading is the first slide's title; both look the same
+              const Heading = position === 0 ? "h1" : "h2";
+              return (
+                <div
+                  key={slide.key}
+                  ref={(element) => (panels.current[position] = element)}
+                  className={`hp-slide ${position === index ? "is-on" : ""}`}
+                  role="group"
+                  aria-roledescription="slide"
+                  aria-label={slide.name}
+                >
+                  <div className="hp-slide-copy">
+                    <Heading className="hp-slide-title">{slide.title}</Heading>
+                    <div className="hp-slide-text">
+                      <p>{slide.text}</p>
+                      <p lang="hi">{slide.hindi}</p>
                     </div>
-                    <button type="button" className="home-slide-cta" tabIndex={position === index ? 0 : -1} onClick={onRegister}>
-                      Enroll now <ArrowRight size={15} />
-                    </button>
+                    <ul className="hp-slide-points">
+                      {slide.points.map((point) => (
+                        <li key={point}>
+                          <BadgeCheck size={18} /> {point}
+                        </li>
+                      ))}
+                    </ul>
+                    <div
+                      className="hp-slide-actions"
+                      onPointerEnter={(event) => (hovered.current = event.pointerType === "mouse")}
+                      onPointerLeave={() => (hovered.current = false)}
+                    >
+                      <button type="button" className="home-btn is-light" onClick={slide.primary.onClick} onPointerEnter={slide.primary.onIntent} onFocus={slide.primary.onIntent}>
+                        {slide.primary.label} <ArrowRight size={16} />
+                      </button>
+                      <button type="button" className="home-btn is-outline-light" onClick={slide.secondary.onClick}>
+                        {slide.secondary.label}
+                      </button>
+                    </div>
                   </div>
-                </article>
-              ))}
-            </div>
+                  <div className="hp-slide-image">
+                    <img src={slide.image} alt={slide.imageAlt} width={1100} height={820} />
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          {count > 1 && (
-            <div className="home-slider-controls">
-              <button type="button" aria-label="Previous course" onClick={() => go(index - 1)}>
-                <ChevronLeft size={16} />
-              </button>
-              <div className="home-bars" role="tablist" aria-label="Choose a course">
-                {courses.map((course, position) => (
-                  <button key={course.id} type="button" role="tab" aria-selected={position === index} aria-label={course.name} className={position === index ? "is-active" : position < index ? "is-done" : ""} onClick={() => setIndex(position)}>
-                    {/* The active bar fills while the slide is shown (restarted by the key) */}
-                    {position === index && <span key={index} style={{ animationDuration: `${SLIDE_MS}ms` }} />}
-                  </button>
-                ))}
-              </div>
-              <button type="button" aria-label="Next course" onClick={() => go(index + 1)}>
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          )}
-        </>
-      )}
-    </aside>
+        </div>
+
+        <div className="hp-dots">
+          {slides.map(({ key, name }, position) => (
+            <button key={key} type="button" aria-label={`Show ${name.toLowerCase()}`} aria-current={position === index} onClick={() => position !== index && setSlide({ index: position, move: position > index ? "next" : "back" })} />
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -259,7 +290,7 @@ function CoursesSection({ catalog, courses, onRegister }: { catalog: { loading: 
   return (
     <section className="home-section" id="courses">
       <div className="home-wrap">
-        <SectionHead eyebrow="Courses" title={<>Choose the course that <em>fits you</em></>} text="Every course ends with a verified acceptance letter. Fees are per batch and are shown before you pay." />
+        <SectionHead eyebrow={COURSES_LABEL} title={<>Choose your <em>{COURSE_LABEL}</em></>} text="Each one comes with a verified acceptance letter." />
         {catalog.error ? (
           <ErrorState title="Couldn't load the courses" message={catalog.error} onRetry={catalog.reload} />
         ) : catalog.loading ? (
@@ -281,25 +312,30 @@ function CoursesSection({ catalog, courses, onRegister }: { catalog: { loading: 
             {courses.map((course) => (
               <article className="home-card home-course" key={course.id}>
                 <div className="home-course-top">
+                  <span className="home-course-icon">
+                    <GraduationCap size={22} />
+                  </span>
                   <span className="home-chip">{course.code}</span>
-                  {course.hours ? (
-                    <span className="home-meta">
-                      <Clock size={13} /> {course.hours} hours
-                    </span>
-                  ) : null}
                 </div>
-                <h3>{course.name}</h3>
-                <p>{course.description || "Hands-on training with a certificate and an acceptance letter once your payment is confirmed."}</p>
-                {course.nextStart && (
-                  <p className="home-meta">
-                    <CalendarCheck size={13} /> Next batch starts {formatDate(course.nextStart)}
-                  </p>
-                )}
+                <div className="home-course-body">
+                  <h3>{course.name}</h3>
+                  <p>{course.description || "Hands-on training with a certificate and an acceptance letter once your payment is confirmed."}</p>
+                </div>
                 <div className="home-course-foot">
-                  <div>
-                    <small>Fee</small>
-                    <strong>{priceOf(course)}</strong>
-                  </div>
+                  {(course.hours || course.nextStart) && (
+                    <ul className="home-course-facts">
+                      {course.hours ? (
+                        <li>
+                          <Clock size={14} /> {course.hours} hours
+                        </li>
+                      ) : null}
+                      {course.nextStart ? (
+                        <li>
+                          <CalendarCheck size={14} /> Starts {formatDate(course.nextStart)}
+                        </li>
+                      ) : null}
+                    </ul>
+                  )}
                   <button type="button" className="home-btn is-primary" onClick={onRegister} onPointerEnter={() => preload("registration")} onFocus={() => preload("registration")}>
                     Enroll now <ArrowRight size={15} />
                   </button>
@@ -341,7 +377,7 @@ function FeaturesSection() {
               <CreditCard size={22} />
             </span>
             <h3>Razorpay Checkout</h3>
-            <p>Pay your internship fee on Razorpay's secure checkout. The amount always comes from your batch, so it cannot be changed.</p>
+            <p>Pay the convenience fee on Razorpay's secure checkout, in the last step of your registration.</p>
             <ul className="home-methods">
               <li>
                 <Smartphone size={16} /> UPI
@@ -395,7 +431,7 @@ function PartnerBanner({ onCafeRegister, onCafeLogin }: { onCafeRegister: () => 
               <Handshake size={15} /> Partner programme
             </span>
             <h2>Become a Ficus cyber cafe partner</h2>
-            <p>Register students from your counter, take their fee online, hand over their acceptance letter and keep track of every student you registered — Paid, Pending and Cancelled — in your own dashboard.</p>
+            <p>Register students from your counter, take the payment online, hand over their acceptance letter and keep track of every student you registered — Paid, Pending and Cancelled — in your own dashboard.</p>
             <div className="home-cta">
               <button type="button" className="home-btn is-light" onClick={onCafeRegister}>
                 Become a partner <ArrowRight size={16} />
@@ -410,7 +446,7 @@ function PartnerBanner({ onCafeRegister, onCafeLogin }: { onCafeRegister: () => 
               <Store size={18} /> Register students from your own shop
             </li>
             <li>
-              <CreditCard size={18} /> Fee collected online through Razorpay
+              <CreditCard size={18} /> Payment collected online through Razorpay
             </li>
             <li>
               <QrCode size={18} /> Letters with QR, ready to print
@@ -432,7 +468,7 @@ function FaqSection() {
   return (
     <section className="home-section" id="faq">
       <div className="home-wrap home-faq-wrap">
-        <SectionHead eyebrow="FAQ" title={<>Frequently asked <em>questions</em></>} text="Quick answers for students and cyber cafes. Still stuck? Write to ficusglobal18@gmail.com." />
+        <SectionHead eyebrow="FAQ" title={<>Frequently asked <em>questions</em></>} text="Quick answers for students and cyber cafes. Still stuck? Write to training@ficusglobal.com." />
         <div className="home-tabs" role="tablist" aria-label="Question group">
           <button type="button" role="tab" aria-selected={group === "student"} className={group === "student" ? "is-active" : ""} onClick={() => { setGroup("student"); setOpen(null); }}>
             <GraduationCap size={16} /> Internship panel

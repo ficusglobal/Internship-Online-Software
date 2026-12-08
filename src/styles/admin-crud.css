@@ -318,3 +318,50 @@
 .admin-recipients span {
   min-width: 0;
 }
+
+/* A form field with a link under its box ("No limit", "Clear dates") */
+.admin-field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  justify-items: start;
+  font-size: 13px;
+}
+
+.admin-field > label {
+  width: 100%;
+}
+
+.admin-field > .admin-link {
+  padding: 0;
+}
+
+/* Five summary cards (admin cyber cafes) stay on one row */
+@media (min-width: 900px) {
+  .admin-app.admin-scope .admin-summary:has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Helper text under one field must not stretch the field beside it */
+.admin-scope .admin-grid > label {
+  align-content: start;
+}
+
+.admin-scope label.batch-backdated {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.admin-scope label.batch-backdated input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 2px 0 0;
+}
+
+.admin-scope label.batch-backdated small {
+  display: block;
+}

@@ -63,7 +63,7 @@ export function RegistrationStepper({ steps, current, reached, locked, onSelect 
           <b>{Math.round(((current + 1) / steps.length) * 100)}%</b> complete
         </p>
         <p className="reg-rail-help">
-          Need help? <a href="mailto:ficusglobal18@gmail.com">ficusglobal18@gmail.com</a> · <a href="tel:+917654441009">7654441009</a>
+          Need help? <a href="mailto:training@ficusglobal.com">training@ficusglobal.com</a> · <a href="tel:+917654441009">7654441009</a>
         </p>
       </div>
     </nav>

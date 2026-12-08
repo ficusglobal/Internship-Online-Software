@@ -2,12 +2,13 @@ import { Eye } from "lucide-react";
 import type { AdminStudentRow } from "../../lib/admin-api";
 import { TableSkeleton } from "../../shared/components/skeleton";
 import { StudentPhoto } from "../../shared/components/student-photo";
+import { COURSE_LABEL } from "../../constants/labels";
 import { StatusBadge } from "./admin-ui";
 
 // One column = one detail (name, registration no., email, mobile … each has its own column).
-const BASE_COLUMNS = ["Photo", "Student name", "Registration no.", "Roll no.", "Email", "Mobile", "College", "Course", "Batch", "Status", "Payment", "Consent"];
+const BASE_COLUMNS = ["Photo", "Student name", "Registration no.", "Roll no.", "Email", "Mobile", "College", COURSE_LABEL, "Batch", "Status", "Payment", "Consent"];
 
-export const studentColumns = (showRegisteredBy: boolean) => [...BASE_COLUMNS, ...(showRegisteredBy ? ["Registered by", "Cafe mobile"] : []), "Registered on", "Details"];
+export const studentColumns = (showRegisteredBy: boolean) => [...BASE_COLUMNS, ...(showRegisteredBy ? ["Registered by"] : []), "Registered on", "Details"];
 
 export const registrationNumberOf = (row: AdminStudentRow) => row.registrationNumber ?? row.studentRegistrationNumber;
 
@@ -57,7 +58,6 @@ export function StudentTable({ rows, onOpen, showRegisteredBy = false }: Student
               <td><StatusBadge status={row.paymentStatus} /></td>
               <td><StatusBadge status={row.consentStatus} /></td>
               {showRegisteredBy && <td>{registeredBy(row)}</td>}
-              {showRegisteredBy && <td className="admin-nowrap">{dash(row.cyberCafe?.mobileNo)}</td>}
               <td className="admin-nowrap">{formatDate(row.registeredAt)}</td>
               <td>
                 {row.studentId && onOpen && (

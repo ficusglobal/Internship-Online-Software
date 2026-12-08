@@ -18,6 +18,7 @@ import { StudentsSection } from "./admin-students";
 import { WhatsappSection } from "./admin-whatsapp";
 import { describeError } from "./admin-ui";
 import { AppShell } from "../../shared/components/app-shell";
+import { COURSES_LABEL } from "../../constants/labels";
 import { ConfirmHost } from "../../shared/components/confirm-dialog";
 
 type Section = "overview" | "students" | "cafes" | "consents" | "colleges" | "courses" | "masters" | "reference" | "whatsapp" | "letters" | "administrators";
@@ -40,7 +41,7 @@ const SECTIONS: SectionConfig[] = [
   { id: "consents", label: "Consent letters", icon: FileCheck2, superAdminOnly: true, group: "People" },
   { id: "letters", label: "Acceptance letters", icon: FileText, superAdminOnly: true, group: "People" },
   { id: "colleges", label: "Colleges", icon: Building2, superAdminOnly: true, group: "Academics" },
-  { id: "courses", label: "Courses & batches", icon: BookOpen, superAdminOnly: true, group: "Academics" },
+  { id: "courses", label: COURSES_LABEL, icon: BookOpen, superAdminOnly: true, group: "Academics" },
   { id: "masters", label: "Universities & districts", icon: Landmark, superAdminOnly: true, group: "Academics" },
   { id: "reference", label: "Sessions & subjects", icon: Library, superAdminOnly: true, group: "Academics" },
   { id: "whatsapp", label: "WhatsApp groups", icon: MessageCircle, superAdminOnly: true, group: "Communication" },
@@ -140,7 +141,7 @@ export function AdminDashboard({ name, accountRole, onLogout }: AdminDashboardPr
             <>
               {/* The list is /admin/students (SUPER_ADMIN only); a university admin only has the lookup */}
               {superAdmin && !studentId && <StudentListPanel title="Students" text="All registered students. Filters, search and page are kept in the address, so a view can be shared." fetchPage={adminApi.students} source={adminFilterSource} showRegisteredBy onOpen={openStudent} emptyText="No students registered yet." />}
-              <StudentsSection initialId={studentId} onLookup={openStudent} onBack={superAdmin ? () => choose("students") : undefined} />
+              <StudentsSection canEdit={superAdmin} initialId={studentId} onLookup={openStudent} onBack={superAdmin ? () => choose("students") : undefined} />
             </>
           )}
           {superAdmin && (

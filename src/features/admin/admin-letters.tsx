@@ -1,22 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { Eye } from "lucide-react";
-import { adminApi, type AdminAcademicSession, type AdminCollege, type AdminLetter } from "../../lib/admin-api";
+import { adminApi, type AdminAcademicSession, type AdminCollege, type AdminCourse, type AdminLetter } from "../../lib/admin-api";
 import { useUrlState } from "../../lib/use-url-state";
 import { useListView } from "../../lib/use-list-view";
 import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { ErrorState } from "../../shared/components/error-state";
 import { Pagination } from "../../shared/components/pagination";
 import { TableSkeleton } from "../../shared/components/skeleton";
+import { COURSE_LABEL } from "../../constants/labels";
 import { describeError, EmptyState, FormAlert, Loading, Panel, SearchInput } from "./admin-ui";
 
 // Issued acceptance letters, searched by college and session (read-only: letters are issued after payment)
 export function LettersSection({ onOpenStudent }: { onOpenStudent: (studentId: string) => void }) {
-  // The letter number carries the college code, so the filter value is the code; sessions are filtered by name
-  // Filters live in the URL (?college=&session=)
-  const [{ college: collegeCode, session }, setFilters] = useUrlState({ college: "", session: "" });
+  // Colleges and courses are filtered by their code, sessions by name
+  // Filters live in the URL (?college=&course=&session=)
+  const [{ college: collegeCode, course: courseCode, session }, setFilters] = useUrlState({ college: "", course: "", session: "" });
   const setCollegeCode = (value: string) => setFilters({ college: value });
+  const setCourseCode = (value: string) => setFilters({ course: value });
   const setSession = (value: string) => setFilters({ session: value });
   const [colleges, setColleges] = useState<AdminCollege[]>([]);
+  const [courses, setCourses] = useState<AdminCourse[]>([]);
   const [sessions, setSessions] = useState<AdminAcademicSession[]>([]);
   const [optionsError, setOptionsError] = useState("");
   const [letters, setLetters] = useState<AdminLetter[] | null>(null);
@@ -26,9 +29,10 @@ export function LettersSection({ onOpenStudent }: { onOpenStudent: (studentId: s
   const latest = useRef(0);
 
   useEffect(() => {
-    Promise.all([adminApi.colleges(), adminApi.academicSessions()])
-      .then(([collegeList, sessionList]) => {
+    Promise.all([adminApi.colleges(), adminApi.courses(), adminApi.academicSessions()])
+      .then(([collegeList, courseList, sessionList]) => {
         setColleges(collegeList.filter((college) => college.code));
+        setCourses(courseList.filter((course) => course.code));
         // Sessions arrive oldest first; show the newest first
         setSessions([...sessionList].reverse());
       })
@@ -41,19 +45,19 @@ export function LettersSection({ onOpenStudent }: { onOpenStudent: (studentId: s
     setError("");
     setLetters(null);
     adminApi
-      .letters({ collegeCode: collegeCode || undefined, academicSession: session || undefined })
+      .letters({ collegeCode: collegeCode || undefined, courseCode: courseCode || undefined, academicSession: session || undefined })
       .then((list) => request === latest.current && setLetters(list))
       .catch((err: unknown) => request === latest.current && setError(describeError(err).message));
-  }, [collegeCode, session, reloadKey]);
+  }, [collegeCode, courseCode, session, reloadKey]);
 
   const view = useListView(
     letters,
     (letter) => [letter.letterNumber, letter.studentName, letter.collegeName, letter.academicSession].filter(Boolean).join(" "),
-    `${collegeCode}|${session}`,
+    `${collegeCode}|${courseCode}|${session}`,
   );
 
   return (
-    <Panel title="Acceptance letters" text="Letters issued after payment. Filter by college and session, or search by letter number or student.">
+    <Panel title="Acceptance letters" text="Letters issued after payment. Filter by college, course and session, or search by letter number or student.">
       {optionsError && (
         <FormAlert
           message={`Some filters could not be loaded: ${optionsError}`}
@@ -71,6 +75,15 @@ export function LettersSection({ onOpenStudent }: { onOpenStudent: (studentId: s
             value={collegeCode}
             onValueChange={setCollegeCode}
             options={[{ value: "", label: "All colleges" }, ...colleges.map((college) => ({ value: college.code!, label: `${college.name} (${college.code})` }))]}
+          />
+        </label>
+        <label>
+          {COURSE_LABEL}
+          <DropdownSelector
+            ariaLabel={COURSE_LABEL}
+            value={courseCode}
+            onValueChange={setCourseCode}
+            options={[{ value: "", label: "All" }, ...courses.map((course) => ({ value: course.code, label: `${course.name} (${course.code})` }))]}
           />
         </label>
         <label>

@@ -23,6 +23,7 @@ import { paths } from "../../lib/routes";
 import { preload, screens } from "../../lib/screens";
 import { RegistrationSkeleton } from "../registration/registration-skeleton";
 import { SiteNav } from "./site-nav";
+import { CafeRegisterForm } from "./cafe-register-form";
 import { LoginHero } from "./login-hero";
 import { HomePage } from "../home/home-page";
 import "../../styles/login-screen.css";
@@ -77,6 +78,8 @@ interface SignInProps {
     studentName?: string,
     registration?: Partial<StudentDetails>,
     accountRole?: AccountRole,
+    // Cyber cafe: whether a super admin has approved it
+    cafeVerified?: boolean,
   ) => void;
   theme: Theme;
   setTheme: (theme: Theme) => void;
@@ -125,10 +128,8 @@ function BilingualText({ english, hindi, className }: BilingualTextProps) {
   );
 }
 interface CredentialsFormProps {
-  registration?: boolean;
   role: UserRole;
   onSubmit: (values: CredentialsValues) => void;
-  onLogin?: () => void;
   // The sign-up page of this role (students and cyber cafes), offered under the sign-in form
   onRegister?: () => void;
   onCyberCafeRegister?: () => void;
@@ -138,18 +139,11 @@ interface CredentialsFormProps {
 interface CredentialsValues {
   email: string;
   password: string;
-  confirmPassword: string;
-  shopName: string;
-  ownerName: string;
-  address: string;
-  mobileNo: string;
 }
 
 function CredentialsForm({
-  registration = false,
   role,
   onSubmit,
-  onLogin,
   onRegister,
   onCyberCafeRegister,
   onForgotPassword,
@@ -165,97 +159,19 @@ function CredentialsForm({
       initialValues={{
         email: "",
         password: "",
-        confirmPassword: "",
-        shopName: "",
-        ownerName: "",
-        address: "",
-        mobileNo: "",
       }}
       validate={(values) => {
         const errors: Record<string, string> = {};
         if (!values.email) errors.email = "Email is required.";
-        if (role === "cyber-cafe" && registration) {
-          if (!values.shopName) errors.shopName = "Shop name is required.";
-          if (!values.ownerName) errors.ownerName = "Owner name is required.";
-          if (!values.address) errors.address = "Address is required.";
-          if (!/^\d{10}$/.test(values.mobileNo))
-            errors.mobileNo = "Enter a valid 10-digit mobile number.";
-        }
         if (!values.password) errors.password = "Password is required.";
         else if (values.password.length < 8)
           errors.password = "Password must be at least 8 characters.";
-        if (registration && !values.confirmPassword)
-          errors.confirmPassword = "Please confirm your password.";
-        else if (registration && values.confirmPassword !== values.password)
-          errors.confirmPassword = "Passwords do not match.";
         return errors;
       }}
       onSubmit={onSubmit}
     >
       {({ errors, touched }) => (
         <Form className="auth-form">
-          {role === "cyber-cafe" && registration && (
-            <>
-              <label>
-                Cyber cafe / shop name
-                <div className="auth-input auth-input-plain">
-                  <Field
-                    className="input"
-                    name="shopName"
-                    placeholder="Your shop name"
-                    required
-                  />
-                </div>
-                {touched.shopName && errors.shopName && (
-                  <small className="field-error">{errors.shopName}</small>
-                )}
-              </label>
-              <label>
-                Owner name
-                <div className="auth-input auth-input-plain">
-                  <Field
-                    className="input"
-                    name="ownerName"
-                    placeholder="Owner's full name"
-                    required
-                  />
-                </div>
-                {touched.ownerName && errors.ownerName && (
-                  <small className="field-error">{errors.ownerName}</small>
-                )}
-              </label>
-              <label className="auth-span-2">
-                Shop address
-                <div className="auth-input auth-input-plain">
-                  <Field
-                    className="input"
-                    name="address"
-                    placeholder="Full business address"
-                    required
-                  />
-                </div>
-                {touched.address && errors.address && (
-                  <small className="field-error">{errors.address}</small>
-                )}
-              </label>
-              <label>
-                Mobile number
-                <div className="auth-input auth-input-plain">
-                  <Field
-                    className="input"
-                    name="mobileNo"
-                    inputMode="numeric"
-                    maxLength={10}
-                    placeholder="10-digit mobile number"
-                    required
-                  />
-                </div>
-                {touched.mobileNo && errors.mobileNo && (
-                  <small className="field-error">{errors.mobileNo}</small>
-                )}
-              </label>
-            </>
-          )}
           <label>
             {accountLabel} email
             <div className="auth-input">
@@ -291,44 +207,15 @@ function CredentialsForm({
               <small className="field-error">{errors.password}</small>
             )}
           </label>
-          {registration && (
-            <label>
-              Confirm password
-              <div className="auth-input">
-                <LockKeyhole size={17} />
-                <Field
-                  className="input"
-                  name="confirmPassword"
-                  as={PasswordInput}
-                  placeholder="Re-enter your password"
-                  minLength={8}
-                  required
-                />
-              </div>
-              {touched.confirmPassword && errors.confirmPassword && (
-                <small className="field-error">{errors.confirmPassword}</small>
-              )}
-            </label>
-          )}
-          {!registration && onForgotPassword && (
+          {onForgotPassword && (
             <button type="button" className="forgot-password" onClick={onForgotPassword} onPointerEnter={() => preload("forgotPassword")}>
               Forgot password?
             </button>
           )}
           <Button type="submit">
-            {registration ? "Create account" : "Sign in"}{" "}
-            <ArrowRight size={16} />
+            Sign in <ArrowRight size={16} />
           </Button>
-          {registration && (
-            <button
-              type="button"
-              className="auth-login-inline"
-              onClick={onLogin}
-            >
-              Already registered? Sign in instead.
-            </button>
-          )}
-          {!registration && onRegister && (
+          {onRegister && (
             <p className="auth-switch-line">
               {role === "student" ? (
                 <>
@@ -399,13 +286,14 @@ export function SignIn({ view, onAuthenticated, theme, setTheme }: SignInProps) 
     const signedInRole = roleOf(response.role);
     localStorage.setItem("authToken", response.token);
     localStorage.setItem("userId", response.userId);
-    saveSession({ role: signedInRole, accountRole: response.role, name: response.name, expiresAt: tokenExpiry(response.token) });
+    saveSession({ role: signedInRole, accountRole: response.role, name: response.name, cafeVerified: response.cyberCafeVerified, expiresAt: tokenExpiry(response.token) });
     toast.success(successMessage ?? "Authentication completed successfully.");
     onAuthenticated(
       signedInRole,
       response.name,
       registration,
       response.role,
+      response.cyberCafeVerified,
     );
   };
   const submitCredentials = async (values: CredentialsValues) => {
@@ -414,25 +302,19 @@ export function SignIn({ view, onAuthenticated, theme, setTheme }: SignInProps) 
     if (role === "admin") preload("admin");
     else if (role === "student") preload("studentHome", "letter");
     else if (role === "cyber-cafe") preload("cyberCafe");
-    const operation = role === "cyber-cafe" && isRegistration
-      ? "Cyber cafe registration"
-      : role === "cyber-cafe"
+    const operation = role === "cyber-cafe"
         ? "Cyber cafe sign-in"
         : role === "admin"
           ? "Administrator sign-in"
           : "Student sign-in";
     try {
-      if (role === "cyber-cafe" && isRegistration) {
-        handleAuthResponse(await authApi.registerCyberCafe(values), "Cyber cafe account created successfully.");
-      } else {
-        const response = await authApi.login(values.email, values.password);
-        // Each sign-in page admits only its own role. On a mismatch nothing is stored and the
-        // token is dropped, so the user stays signed out on this page.
-        if (roleOf(response.role) !== role) {
-          throw new Error(wrongPortalMessage(roleOf(response.role)));
-        }
-        handleAuthResponse(response, `${operation} successful.`);
+      const response = await authApi.login(values.email, values.password);
+      // Each sign-in page admits only its own role. On a mismatch nothing is stored and the
+      // token is dropped, so the user stays signed out on this page.
+      if (roleOf(response.role) !== role) {
+        throw new Error(wrongPortalMessage(roleOf(response.role)));
       }
+      handleAuthResponse(response, `${operation} successful.`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to continue. Please try again.";
       setAuthError(message);
@@ -565,7 +447,7 @@ export function SignIn({ view, onAuthenticated, theme, setTheme }: SignInProps) 
             ) : role === "cyber-cafe" ? (
               <p>
                 {cyberCafeRegistering
-                  ? "Create a business account to register students from your cyber cafe."
+                  ? "Verify your email and create a business account. An administrator approves it before you can register students."
                   : "Use your cyber cafe email and password to sign in."}
               </p>
             ) : (
@@ -637,12 +519,15 @@ export function SignIn({ view, onAuthenticated, theme, setTheme }: SignInProps) 
                     }}
                   />
                 </Suspense>
+              ) : cyberCafeRegistering ? (
+                <CafeRegisterForm
+                  onRegistered={(response) => handleAuthResponse(response, "Cyber cafe account created. You can register students once an administrator approves it.")}
+                  onLogin={showCyberCafeLogin}
+                />
               ) : (
                 <CredentialsForm
-                  key={`${role}-${isRegistration ? "register" : "login"}`}
+                  key={role}
                   role={role}
-                  registration={isRegistration}
-                  onLogin={role === "cyber-cafe" ? showCyberCafeLogin : showLogin}
                   onRegister={role === "student" ? showRegister : role === "cyber-cafe" ? showCyberCafeRegister : undefined}
                   onCyberCafeRegister={showCyberCafeRegister}
                   onForgotPassword={role === "student" ? () => navigate(paths.forgotPassword) : undefined}

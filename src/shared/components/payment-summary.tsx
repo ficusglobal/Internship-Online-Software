@@ -1,4 +1,5 @@
 import { CheckCircle2, ShieldCheck } from "lucide-react";
+import { COURSE_LABEL } from "../../constants/labels";
 import "../../styles/payment-summary.css";
 
 export interface PaymentSummaryProps {
@@ -35,7 +36,7 @@ export function PaymentSummary({ name, registrationNumber, email, mobile, colleg
     ["Email", email],
     ["Mobile", mobile ? `+91 ${mobile}` : undefined],
     ["College", college],
-    ["Course", course],
+    [COURSE_LABEL, course],
     ["Batch", batch],
     ["Duration", period],
   ];
@@ -65,7 +66,7 @@ export function PaymentSummary({ name, registrationNumber, email, mobile, colleg
       </div>
 
       <div className="pay-total">
-        <span>{paymentId ? "Amount paid" : "Amount to pay"}</span>
+        <span>Convenience fee / सुविधा शुल्क</span>
         <b>{amount != null ? rupees(amount) : "—"}</b>
         {paymentId ? (
           <small className="pay-done">

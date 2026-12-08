@@ -31,8 +31,10 @@ export function useUrlState<T extends Record<string, string>>(defaults: T, prefi
   const set = useCallback(
     (patch: Partial<T>) => {
       setParams(
-        (current) => {
-          const next = new URLSearchParams(current);
+        () => {
+          // The address itself, not the router's copy from the last render: two updates in a row (a filter and
+          // "back to page 1"), or one from a timer, would otherwise undo each other
+          const next = new URLSearchParams(window.location.search);
           Object.entries(patch).forEach(([key, value]) => {
             const fallback = defaultsRef.current[key] ?? "";
             if (value === undefined || value === fallback || value === "") next.delete(keyOf(key));

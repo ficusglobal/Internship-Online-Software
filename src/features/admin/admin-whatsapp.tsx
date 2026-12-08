@@ -10,6 +10,7 @@ import { Pagination } from "../../shared/components/pagination";
 import { PersonListSkeleton, TableSkeleton } from "../../shared/components/skeleton";
 import { toast } from "../../shared/components/toast";
 import { Input } from "../../shared/components/ui";
+import { COURSE_LABEL } from "../../constants/labels";
 import {
   ActiveBadge,
   AddButton,
@@ -127,7 +128,7 @@ export function WhatsappSection() {
       {listError ? (
         <ErrorState title="Couldn't load WhatsApp groups" message={listError} onRetry={reload} />
       ) : groups === null ? (
-        <TableSkeleton headers={["Group", "Invite link", "College", "College code", "Batch", "Course", "Status", "Actions"]} rows={6} rowHeight={57} label="Loading WhatsApp groups" />
+        <TableSkeleton headers={["Group", "Invite link", "College", "College code", "Batch", COURSE_LABEL, "Status", "Actions"]} rows={6} rowHeight={57} label="Loading WhatsApp groups" />
       ) : groups.length === 0 ? (
         <EmptyState
           text={collegeId || batchId ? "No WhatsApp groups match these filters." : "No WhatsApp groups yet."}
@@ -147,7 +148,7 @@ export function WhatsappSection() {
                   <th>College</th>
                   <th>College code</th>
                   <th>Batch</th>
-                  <th>Course</th>
+                  <th>{COURSE_LABEL}</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>

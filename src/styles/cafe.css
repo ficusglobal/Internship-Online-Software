@@ -55,3 +55,156 @@
 body .auth-page.auth-cyber-cafe .auth-form > .auth-api-error {
   grid-column: 1 / -1;
 }
+
+/* Cafe sign-up: the email verification row between the contact details and the password */
+.cafe-verify {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--purple) 5%, var(--surface));
+}
+
+.cafe-verify .email-otp-box {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.cafe-verify .registration-actions {
+  margin: 0;
+}
+
+.cafe-verify-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.cafe-verify-line > span {
+  flex: 1 1 0;
+  min-width: 11rem;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cafe-verify-line.is-ok {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.cafe-verify-line > button:not(.button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--purple);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.signin-panel .auth-form .cafe-verify .button {
+  width: auto;
+  min-height: 2.6rem;
+  margin: 0;
+  padding-inline: 1rem;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.signin-panel .auth-form .cafe-verify .button-outline {
+  background: var(--surface);
+}
+
+.cafe-verify-send {
+  margin-left: auto !important;
+}
+
+/* Cafe workspace: waiting for approval, or suspended */
+.cafe-approval {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid color-mix(in srgb, #d97706 40%, var(--border));
+  border-radius: 14px;
+  background: color-mix(in srgb, #f59e0b 10%, var(--surface));
+  color: var(--text);
+}
+
+.cafe-approval.is-refused {
+  border-color: color-mix(in srgb, #dc2626 40%, var(--border));
+  background: color-mix(in srgb, #dc2626 8%, var(--surface));
+}
+
+.cafe-approval > svg {
+  flex: none;
+  color: #d97706;
+}
+
+.cafe-approval.is-refused > svg {
+  color: #dc2626;
+}
+
+.cafe-approval > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.cafe-approval h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.cafe-approval p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 639px) {
+  .cafe-approval {
+    flex-wrap: wrap;
+  }
+}
+
+/* Admin: the buttons of a cafe row, inside its 60px */
+.admin-scope .admin-table .admin-row-actions .button {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+/* A message under one box must not stretch the box beside it */
+.login-screen.auth-cyber-cafe .auth-form > label {
+  align-content: start;
+}
+
+.cafe-verify .email-verify-row > .input {
+  min-height: 2.6rem;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.cafe-verify .email-verify-row > .input:focus {
+  border-color: var(--purple);
+}

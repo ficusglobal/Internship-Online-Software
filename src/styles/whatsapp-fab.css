@@ -215,9 +215,16 @@
 }
 
 @media (max-width: 520px) {
-  .wa-fab {
+  .wa-fab,
+  .wa-fab:hover,
+  [data-theme="dark"] .wa-fab {
+    padding: 0;
     border: 0;
     background: transparent;
+    box-shadow: none;
+  }
+  .wa-fab-label {
+    display: none;
   }
 }
 

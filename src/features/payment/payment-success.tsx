@@ -1,10 +1,10 @@
 import { ArrowRight, CheckCircle2, FileText, LoaderCircle, LogOut, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { acceptanceLetterApi, authApi, type StudentDetails } from "../../lib/auth-api";
-import { formatCurrency } from "../../lib/utils";
 import { BrandLogo } from "../../shared/components/brand-logo";
 import { DetailPills } from "../../shared/components/detail-pills";
 import { Button } from "../../shared/components/ui";
+import { COURSE_LABEL } from "../../constants/labels";
 import "../../styles/payment-success.css";
 
 interface PaymentSuccessProps {
@@ -54,11 +54,10 @@ export function PaymentSuccess({ details, authToken, onOpenLetter, onLogout, onR
 
   const items = [
     { label: "Student", value: student.fullName },
-    { label: "Course", value: student.courseName },
+    { label: COURSE_LABEL, value: student.courseName },
     { label: "Batch", value: student.batchName },
     { label: "College", value: student.collegeName },
-    { label: "Amount paid", value: student.fee !== undefined ? formatCurrency(Number(student.fee)) : undefined },
-    { label: "Payment ID", value: student.paymentId },
+    { label: "Payment status", value: student.paymentStatus === "PAID" || student.registrationStatus === "ENROLLED" ? "Paid" : undefined },
   ].filter((item) => item.value);
 
   return (

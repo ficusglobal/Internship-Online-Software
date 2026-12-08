@@ -9,7 +9,7 @@ export const STUDENT_FAQS: Faq[] = [
   {
     question: "How do I register for an internship?",
     answer:
-      "Choose “Student registration”, verify your mobile number and email with the 6-digit code we send, fill in your details (personal, college, course and batch), review them and create your account. Then upload your college consent letter and pay the fee. The form saves your progress, so a refresh does not lose what you typed.",
+      "Choose “Student registration”, verify your mobile number and email with the 6-digit code we send, fill in your details (personal, college, Purposed Course and batch), review them and create your account. Then add your profile picture, upload your college consent letter and pay the convenience fee. The form saves your progress, so a refresh does not lose what you typed.",
   },
   {
     question: "Why do I have to verify my email?",
@@ -22,9 +22,9 @@ export const STUDENT_FAQS: Faq[] = [
       "A consent letter signed by your college (PDF, JPG or PNG) is required before you can pay. A passport-size photo (JPG or PNG) is optional; it is resized automatically and printed on your acceptance letter. Keep your university registration number ready; the college roll number is optional.",
   },
   {
-    question: "How do I pay the fee?",
+    question: "How do I pay?",
     answer:
-      "Payment opens as soon as your consent letter is uploaded and not rejected. You pay through Razorpay Checkout with UPI, debit card, credit card or net banking. The amount is the fee of your batch and cannot be edited. If you close the tab after paying, just refresh: the payment is confirmed automatically.",
+      "Payment opens as soon as your consent letter is uploaded and not rejected. You pay through Razorpay Checkout with UPI, debit card, credit card or net banking. The convenience fee is shown in the last step of the registration and cannot be edited. If you close the tab after paying, just refresh: the payment is confirmed automatically.",
   },
   {
     question: "When do I get my acceptance letter?",
@@ -62,7 +62,7 @@ export const CAFE_FAQS: Faq[] = [
   {
     question: "How can my cyber cafe become a partner?",
     answer:
-      "Open “Become a cyber cafe partner”, enter your shop name, owner name, address, mobile number, email and a password, and create the account. You can sign in straight away and start registering students from the Internship Registration button.",
+      "Open “Become a cyber cafe partner”, enter your shop name, owner name, address and mobile number, verify your email with the 6-digit code we send, set a password and create the account. You can sign in straight away. New cafes are inactive at first. Once an administrator activates your cafe (we email you), you can register students from the Internship Registration button.",
   },
   {
     question: "How do I register a student?",
@@ -70,14 +70,14 @@ export const CAFE_FAQS: Faq[] = [
       "Use the same registration form students use. You stay signed in as the cafe, so the registration is linked to your cafe. The student's email still needs the 6-digit code, so the student reads it out to you. After the details you upload the consent letter and take the payment.",
   },
   {
-    question: "How is the fee paid?",
+    question: "How is the payment made?",
     answer:
-      "The fee is the batch fee and is paid online through Razorpay Checkout (UPI, cards, net banking). You never type an amount. When the payment is confirmed the student is enrolled and the acceptance letter can be downloaded or printed.",
+      "The convenience fee is shown in the last step and is paid online through Razorpay Checkout (UPI, cards, net banking). You never type an amount. When the payment is confirmed the student is enrolled and the acceptance letter can be downloaded or printed.",
   },
   {
     question: "Can I see all the students I registered?",
     answer:
-      "Yes. Your Students page lists everyone you registered, with cards for Total, Paid, Payment pending and Cancelled. Click a card or use the filters (university, college, course, batch, status) and the search box. The view is saved in the page address, so you can bookmark or share it.",
+      "Yes. Your Students page lists everyone you registered, with cards for Total, Paid, Payment pending and Cancelled. Click a card or use the filters (university, college, Purposed Course, batch, status) and the search box. The view is saved in the page address, so you can bookmark or share it.",
   },
   {
     question: "Can I see students registered by other cafes?",
@@ -92,6 +92,6 @@ export const CAFE_FAQS: Faq[] = [
   {
     question: "Where can I get help?",
     answer:
-      "Write to ficusglobal18@gmail.com or call 7654441009. The same details are in the strip at the top of every page.",
+      "Write to training@ficusglobal.com or call 7654441009. The same details are at the bottom of the home page.",
   },
 ];

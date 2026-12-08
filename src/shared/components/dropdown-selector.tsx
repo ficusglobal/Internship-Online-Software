@@ -12,8 +12,8 @@ interface DropdownSelectorProps {
   ariaLabel?: string;
   className?: string;
   disabled?: boolean;
-  /** Opens the list as a fixed layer positioned from the trigger, so a scrolling or clipping parent (a card body with
-   *  a sticky footer) can never hide it. It opens upwards when there is more room above. */
+  /** On by default. Opens the list as a fixed layer positioned from the trigger, so a scrolling or clipping parent (a card body with
+   *  a sticky footer, a table below) can never hide it. It opens upwards when there is more room above. */
   floating?: boolean;
   onBlur?: () => void;
   onValueChange: (value: string) => void;
@@ -27,7 +27,7 @@ export function DropdownSelector({
   ariaLabel,
   className,
   disabled = false,
-  floating = false,
+  floating = true,
   onBlur,
   onValueChange,
   options,
@@ -88,6 +88,8 @@ export function DropdownSelector({
     onBlur?.();
   };
   const toggle = () => {
+    // Placed before it opens, so the search box is visible (and takes the focus) straight away
+    if (floating) place();
     setOpen((current) => {
       if (current) setQuery("");
       return !current;

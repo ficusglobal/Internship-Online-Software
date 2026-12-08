@@ -107,8 +107,14 @@
 .fg-letter-meta {
   display: flex;
   justify-content: space-between;
+  gap: 16px;
   align-items: baseline;
   margin-bottom: 26px;
+}
+
+/* Newer letter numbers are longer (they carry the course code): the date stays on one line */
+.fg-letter-meta > span:last-child {
+  white-space: nowrap;
 }
 
 .fg-letter-meta b {

@@ -65,6 +65,10 @@ export interface StudentFilters {
   collegeId?: number;
   courseId?: number;
   batchId?: number;
+  majorSubjectId?: number;
+  // Registered on or after / on or before this day (YYYY-MM-DD, India time); either can be sent alone
+  fromDate?: string;
+  toDate?: string;
   // 0-based
   page?: number;
   size?: number;
@@ -110,20 +114,4 @@ export const MAX_SERVER_SIZE = 500;
 export async function fetchStudentPage(path: string, filters: StudentFilters): Promise<StudentPage> {
   const { page = 0, size = 10, ...rest } = filters;
   return toStudentPage(await request<unknown>(`${path}${query({ ...rest, page, size: Math.min(size, MAX_SERVER_SIZE) })}`, undefined, true), size);
-}
-
-// Every row of a student list, read page by page (500 at a time). The server lists students newest first; this is
-// what an alphabetical list needs, because a name order cannot be had one server page at a time.
-// A safety stop of 40 pages (20,000 students) keeps a misbehaving backend from looping.
-export async function loadAllRows(fetchPage: (filters: StudentFilters) => Promise<StudentPage>, filters: StudentFilters): Promise<AdminStudentRow[]> {
-  const rows: AdminStudentRow[] = [];
-  for (let page = 0; page < 40; page++) {
-    const result = await fetchPage({ ...filters, page, size: MAX_SERVER_SIZE });
-    // A plain-array answer is everything at once
-    if (result.clientPaged) return result.rows;
-    rows.push(...result.rows);
-    const last = result.totalPages !== undefined ? page + 1 >= result.totalPages : result.rows.length < MAX_SERVER_SIZE;
-    if (last || result.rows.length === 0) break;
-  }
-  return rows;
 }
