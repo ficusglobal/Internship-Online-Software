@@ -221,6 +221,7 @@ function CafeStudents({ summary, canRegister, listVersion, onOpen }: { summary: 
         text="Students you registered. Filters, search and page are kept in the address."
         fetchPage={cafeApi.students}
         source={publicFilterSource}
+        exportScope="dates"
         onOpen={onOpen}
         refreshKey={String(listVersion)}
         emptyText={canRegister ? "You have not registered any student yet. Use “Internship Registration” to register the first one." : "You have not registered any student yet."}

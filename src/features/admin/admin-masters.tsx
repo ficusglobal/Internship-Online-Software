@@ -18,6 +18,7 @@ import {
   SearchInput,
   useAdminForm,
   useRowAction,
+  rowLink,
 } from "./admin-ui";
 
 interface MasterProps {
@@ -85,7 +86,7 @@ function UniversitiesPanel({ universities, loading, onChanged }: { universities:
           ) : (
             <>
               <div className="admin-table-wrap">
-                <table className="admin-table">
+                <table className="admin-table has-actions">
                   <thead>
                     <tr>
                       <th>Name</th>
@@ -96,7 +97,7 @@ function UniversitiesPanel({ universities, loading, onChanged }: { universities:
                   </thead>
                   <tbody>
                     {view.rows?.map((item) => (
-                      <tr key={item.id}>
+                      <tr key={item.id} {...rowLink(() => setEditor({ item }))}>
                         <td>{item.name}</td>
                         <td className="admin-nowrap">{item.code}</td>
                         <td><ActiveBadge active={item.active} /></td>
@@ -186,7 +187,7 @@ function DistrictsPanel({ districts, loading, onChanged }: { districts: AdminDis
           ) : (
             <>
               <div className="admin-table-wrap">
-                <table className="admin-table">
+                <table className="admin-table has-actions">
                   <thead>
                     <tr>
                       <th>Name</th>
@@ -195,7 +196,7 @@ function DistrictsPanel({ districts, loading, onChanged }: { districts: AdminDis
                   </thead>
                   <tbody>
                     {view.rows?.map((item) => (
-                      <tr key={item.id}>
+                      <tr key={item.id} {...rowLink(() => setEditor({ item }))}>
                         <td>{item.name}</td>
                         <td>
                           <RowActions busy={rows.busyKey === `d${item.id}`} onEdit={() => setEditor({ item })} onDelete={() => remove(item)} />

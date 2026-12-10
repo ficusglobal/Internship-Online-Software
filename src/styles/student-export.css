@@ -1,0 +1,289 @@
+/* Student list "Export" button and its popover (features/admin/student-export.tsx) */
+
+.student-export {
+  position: relative;
+}
+
+.student-export-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* A fixed layer (placed from the button), so a scrolling card never clips it. No transform here: the dropdowns
+   inside are fixed layers too, and a transformed parent would move them. */
+.student-export-panel {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  gap: 14px;
+  box-sizing: border-box;
+  padding: 16px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 18px 48px -12px rgba(24, 31, 53, 0.28), 0 2px 6px rgba(24, 31, 53, 0.06);
+  animation: student-export-in 0.16s ease-out;
+  text-align: left;
+}
+
+@keyframes student-export-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.student-export-panel header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.student-export-panel h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.student-export-panel header p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.student-export-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.student-export-close:hover:not(:disabled) {
+  background: var(--soft);
+  color: var(--text);
+}
+
+.student-export-field {
+  display: grid;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.student-export-field em {
+  color: #dc2626;
+  font-style: normal;
+}
+
+.student-export-error {
+  color: #dc2626;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.student-export-alert {
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+[data-theme="dark"] .student-export-alert {
+  border-color: rgba(253, 230, 138, 0.3);
+  background: rgba(253, 230, 138, 0.08);
+  color: #fde68a;
+}
+
+.student-export-panel fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.student-export-panel legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.student-export-panel legend span {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.student-export-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.student-export-presets button {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.student-export-presets button:hover:not(:disabled) {
+  border-color: var(--purple);
+  color: var(--text);
+}
+
+.student-export-presets button.is-chosen {
+  border-color: var(--purple);
+  background: var(--purple-soft);
+  color: var(--purple);
+}
+
+.student-export-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.student-export-range label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.student-export-range input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.student-export-range input:focus-visible {
+  border-color: var(--purple);
+  outline: 0;
+  box-shadow: 0 0 0 3px var(--focus, rgba(103, 84, 216, 0.24));
+}
+
+.student-export-format > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.student-export-format label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 11px;
+  border: 1.5px solid var(--border);
+  border-radius: 11px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.student-export-format label.is-chosen {
+  border-color: var(--purple);
+  background: var(--purple-soft);
+  color: var(--purple);
+}
+
+.student-export-format label:has(input:focus-visible) {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+
+/* The radio stays for keyboards and screen readers; the card shows the choice */
+.student-export-format input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.student-export-format span {
+  display: grid;
+  gap: 1px;
+}
+
+.student-export-format strong {
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.student-export-format small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.student-export-panel footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.student-export-panel footer .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.student-export-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.student-export-spin {
+  animation: student-export-spin 0.9s linear infinite;
+}
+
+@keyframes student-export-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-export-panel,
+  .student-export-spin {
+    animation: none;
+  }
+}

@@ -25,6 +25,7 @@ import {
   SearchInput,
   useAdminForm,
   useRowAction,
+  rowLink,
 } from "./admin-ui";
 
 // The college code is printed in the letter number FG/<code>/<session>/<serial>; the backend
@@ -114,7 +115,7 @@ export function CollegesSection({ universities, districts }: MasterProps) {
       ) : view.rows ? (
         <>
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <table className="admin-table has-actions">
               <thead>
                 <tr>
                   <th>Name</th>
@@ -128,7 +129,7 @@ export function CollegesSection({ universities, districts }: MasterProps) {
               </thead>
               <tbody>
                 {view.rows.map((college) => (
-                  <tr key={college.id}>
+                  <tr key={college.id} {...rowLink(() => setEditor({ college }))}>
                     <td>{college.name}</td>
                     <td className="admin-nowrap">
                       {college.code ?? <span className="admin-warning" title="Acceptance letters need a college code">No code</span>}

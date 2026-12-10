@@ -10,7 +10,7 @@ import { Pagination } from "../../shared/components/pagination";
 import { TableSkeleton } from "../../shared/components/skeleton";
 import { DetailPills } from "../../shared/components/detail-pills";
 import { toast } from "../../shared/components/toast";
-import { describeError, EmptyState, Panel, SearchInput, StatusBadge } from "./admin-ui";
+import { describeError, EmptyState, Panel, rowLink, SearchInput, StatusBadge } from "./admin-ui";
 import "../../styles/admin-consent-review.css";
 
 // ConsentReviewService: a rejection needs a reason of at most 500 characters
@@ -112,7 +112,7 @@ export function ConsentsSection() {
       ) : view.rows ? (
         <>
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <table className="admin-table has-actions">
               <thead>
                 <tr>
                   <th>Student name</th>
@@ -157,7 +157,7 @@ interface ConsentRowProps {
 function ConsentRow({ item, college, batch, onReview }: ConsentRowProps) {
   const rejected = item.consentStatus === "REJECTED";
   return (
-    <tr>
+    <tr {...rowLink(onReview)}>
       <td><strong>{item.studentName ?? "—"}</strong></td>
       <td>{item.email ?? "—"}</td>
       <td className="admin-nowrap">{item.mobileNo ?? "—"}</td>

@@ -114,7 +114,7 @@ export function PhotoUpload({ registrationId, authToken, onChange }: PhotoUpload
           </span>
         ) : (
           <span className="photo-box-state">
-            <Camera size={16} /> No photo yet (optional) / अभी फोटो नहीं है (वैकल्पिक)
+            <Camera size={16} /> No photo yet / अभी फोटो नहीं है
           </span>
         )}
         {canChange ? (

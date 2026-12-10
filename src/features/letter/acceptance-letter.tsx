@@ -21,7 +21,6 @@ import { formatCurrency } from "../../lib/utils";
 import { PaymentSummary } from "../../shared/components/payment-summary";
 import { ConsentUpload } from "../consent/consent-upload";
 import { PhotoUpload } from "../photo/photo-upload";
-import { usePhotoUrl } from "../../lib/use-photo-url";
 import { EmailOtp } from "../registration/email-otp";
 import { BrandLogo } from "../../shared/components/brand-logo";
 import { DetailPills } from "../../shared/components/detail-pills";
@@ -155,7 +154,6 @@ export function AcceptanceLetter({
     photoUrl: photoPath ?? letter?.photoUrl,
     acceptanceDate: letter?.generatedAt ?? details?.acceptanceDate,
   }), [details, studentId, studentName, letter, photoPath]);
-  const photoSrc = usePhotoUrl(letterDetails.photoUrl, authToken);
   const issueDate = formatIssueDate(letter?.generatedAt);
   const registrationId = details?.registrationId;
   const paid = Boolean(letter) || ISSUED_STATUSES.has(details?.registrationStatus ?? "");
@@ -310,7 +308,7 @@ export function AcceptanceLetter({
               {downloading ? "Preparing PDF…" : "Download PDF"}
             </Button>
           </div>
-          <AcceptanceLetterDocument ref={letterRef} details={letterDetails} studentId={studentId} photoSrc={photoSrc ?? undefined} />
+          <AcceptanceLetterDocument ref={letterRef} details={letterDetails} studentId={studentId} />
         </div>
 
         <div className="acceptance-letter-info">

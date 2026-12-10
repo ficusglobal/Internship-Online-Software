@@ -21,6 +21,7 @@ import {
   SearchInput,
   useAdminForm,
   useRowAction,
+  rowLink,
 } from "./admin-ui";
 
 type Named = (AdminAcademicSession | AdminMajorSubject) & { id: number; name: string };
@@ -99,7 +100,7 @@ function NamedListPanel<Item extends Named>({ config }: { config: NamedListConfi
           ) : (
             <>
               <div className="admin-table-wrap">
-                <table className="admin-table">
+                <table className="admin-table has-actions">
                   <thead>
                     <tr>
                       <th>Name</th>
@@ -109,7 +110,7 @@ function NamedListPanel<Item extends Named>({ config }: { config: NamedListConfi
                   </thead>
                   <tbody>
                     {view.rows?.map((item) => (
-                      <tr key={item.id}>
+                      <tr key={item.id} {...rowLink(() => setEditor({ item }))}>
                         <td>{item.name}</td>
                         <td><ActiveBadge active={isRecordActive(item)} /></td>
                         <td>

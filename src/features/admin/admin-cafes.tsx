@@ -10,10 +10,10 @@ import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { ErrorState } from "../../shared/components/error-state";
 import { Pagination } from "../../shared/components/pagination";
 import { Skeleton, TableSkeleton } from "../../shared/components/skeleton";
-import { ActiveBadge, EmptyState, FieldMessage, FormModal, Panel, SearchInput, SummaryCards, useAdminForm } from "./admin-ui";
+import { ActiveBadge, EmptyState, FieldMessage, FormModal, Panel, rowLink, SearchInput, SummaryCards, useAdminForm } from "./admin-ui";
 import { adminFilterSource, StudentListPanel } from "./student-list-panel";
 
-const CAFE_COLUMNS = ["Shop", "Status", "Actions", "Reason / remark", "Owner", "Email", "Mobile", "Address", "Total", "Paid", "Pending", "Cancelled", "Joined"];
+const CAFE_COLUMNS = ["Shop", "Status", "Reason / remark", "Owner", "Email", "Mobile", "Address", "Total", "Paid", "Pending", "Cancelled", "Joined", "Actions"];
 
 const dash = (value?: string | number | null) => (value == null || value === "" ? "—" : value);
 const date = (value?: string) => (value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleDateString("en-IN") : "—");
@@ -113,8 +113,8 @@ export function CafesSection({ onOpen }: { onOpen: (cafeId: string) => void }) {
         cards={[
           card("Cyber cafes", stats?.totalCyberCafes, ""),
           card("Inactive cafes", stats?.pendingCyberCafes, "false"),
-          { label: "Students from cafes", value: stats?.studentsByCyberCafes.total },
-          { label: "Self-registered students", value: stats?.selfRegisteredStudents.total },
+          { label: "Students from cafes", value: stats?.studentsByCyberCafes?.total },
+          { label: "Self-registered students", value: stats?.selfRegisteredStudents?.total },
         ]}
       />
       {summary.error && <ErrorState compact title="Couldn't load the summary" message={summary.error} onRetry={summary.reload} />}
@@ -137,7 +137,7 @@ export function CafesSection({ onOpen }: { onOpen: (cafeId: string) => void }) {
         ) : (
           <>
             <div className="admin-table-wrap admin-scroll">
-              <table className="admin-table admin-student-table">
+              <table className="admin-table admin-student-table has-actions">
                 <thead>
                   <tr>
                     {CAFE_COLUMNS.map((heading) => (
@@ -147,26 +147,9 @@ export function CafesSection({ onOpen }: { onOpen: (cafeId: string) => void }) {
                 </thead>
                 <tbody>
                   {view.rows.map((cafe) => (
-                    <tr
-                      key={cafe.cyberCafeId}
-                      className="admin-row-link"
-                      tabIndex={0}
-                      aria-label={`Open students of ${cafe.shopName}`}
-                      onClick={() => onOpen(cafe.cyberCafeId)}
-                      onKeyDown={(event) => {
-                        // Not for the buttons inside the row
-                        if (event.target !== event.currentTarget) return;
-                        if (event.key === "Enter" || event.key === " ") {
-                          event.preventDefault();
-                          onOpen(cafe.cyberCafeId);
-                        }
-                      }}
-                    >
+                    <tr key={cafe.cyberCafeId} aria-label={`Open students of ${cafe.shopName}`} {...rowLink(() => onOpen(cafe.cyberCafeId), true)}>
                       <td className="admin-nowrap"><strong>{cafe.shopName}</strong></td>
                       <td>{cafe.isVerified == null ? "—" : <ActiveBadge active={cafe.isVerified} />}</td>
-                      <td onClick={(event) => event.stopPropagation()}>
-                        <CafeActions cafe={cafe} onReview={(decision) => setReview({ cafe, decision })} />
-                      </td>
                       <td>{dash(cafe.verificationNote)}</td>
                       <td className="admin-nowrap">{dash(cafe.ownerName)}</td>
                       <td className="admin-nowrap">{dash(cafe.email)}</td>
@@ -177,6 +160,9 @@ export function CafesSection({ onOpen }: { onOpen: (cafeId: string) => void }) {
                       <td>{dash(cafe.pendingStudents)}</td>
                       <td>{dash(cafe.cancelledStudents)}</td>
                       <td className="admin-nowrap">{date(cafe.joinedAt)}</td>
+                      <td>
+                        <CafeActions cafe={cafe} onReview={(decision) => setReview({ cafe, decision })} />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -254,6 +240,7 @@ export function CafeStudentsPage({ cafeId, onBack, onOpenStudent }: { cafeId: st
         fetchPage={adminApi.students}
         fixed={{ cyberCafeId: cafeId }}
         source={adminFilterSource}
+        exportScope="dates"
         onOpen={onOpenStudent}
         emptyText="This cyber cafe has not registered any student yet."
       />

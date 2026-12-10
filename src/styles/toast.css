@@ -1,1 +1,10 @@
 .toast-viewport{position:fixed;z-index:1000;top:4.75rem;right:1rem;display:grid;gap:.65rem;width:min(24rem,calc(100vw - 2rem));pointer-events:none}.toast{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.65rem;border:1px solid var(--border);border-radius:.8rem;background:var(--surface);box-shadow:0 1rem 2.5rem color-mix(in srgb,var(--text) 18%,transparent);padding:.8rem .85rem;color:var(--text);font-size:.8rem;font-weight:650;pointer-events:auto;animation:toast-in .2s ease-out}.toast-success>svg{color:#2c9b66}.toast-error>svg{color:#d25b63}.toast button{display:grid;place-items:center;width:1.75rem;height:1.75rem;border:0;border-radius:.4rem;background:transparent;color:var(--muted)}.toast button:hover{background:var(--soft);color:var(--text)}@keyframes toast-in{from{opacity:0;transform:translateY(-.5rem)}to{opacity:1;transform:translateY(0)}}@media(max-width:42rem){.toast-viewport{top:4.5rem;right:50%;transform:translateX(50%);gap:.4rem;width:calc(100vw - 1.5rem)}.toast{padding:.55rem .65rem;font-size:.78rem;border-radius:.65rem}.toast button{width:1.5rem;height:1.5rem}}
+
+/* Error toasts are highlighted in red (tinted background, red border and text, a red bar on the left) */
+.toast.toast-error{border-color:#f3b4b8;border-left:4px solid #dc2626;background:#fef2f2;color:#b91c1c}
+.toast.toast-error>svg{color:#dc2626}
+.toast.toast-error button{color:#b91c1c}
+.toast.toast-error button:hover{background:#fee2e2;color:#991b1b}
+[data-theme=dark] .toast.toast-error{border-color:#7f1d1d;border-left-color:#f87171;background:#3b1418;color:#fecaca}
+[data-theme=dark] .toast.toast-error>svg,[data-theme=dark] .toast.toast-error button{color:#f87171}
+[data-theme=dark] .toast.toast-error button:hover{background:#4c1d22}

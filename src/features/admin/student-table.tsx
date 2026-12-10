@@ -3,7 +3,7 @@ import type { AdminStudentRow } from "../../lib/admin-api";
 import { TableSkeleton } from "../../shared/components/skeleton";
 import { StudentPhoto } from "../../shared/components/student-photo";
 import { COURSE_LABEL } from "../../constants/labels";
-import { StatusBadge } from "./admin-ui";
+import { rowLink, StatusBadge } from "./admin-ui";
 
 // One column = one detail (name, registration no., email, mobile … each has its own column).
 const BASE_COLUMNS = ["Photo", "Student name", "Registration no.", "Roll no.", "Email", "Mobile", "College", COURSE_LABEL, "Batch", "Status", "Payment", "Consent"];
@@ -34,7 +34,7 @@ interface StudentTableProps {
 export function StudentTable({ rows, onOpen, showRegisteredBy = false }: StudentTableProps) {
   return (
     <div className="admin-table-wrap admin-scroll">
-      <table className="admin-table admin-student-table">
+      <table className="admin-table admin-student-table has-actions">
         <thead>
           <tr>
             {studentColumns(showRegisteredBy).map((heading) => (
@@ -44,7 +44,7 @@ export function StudentTable({ rows, onOpen, showRegisteredBy = false }: Student
         </thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={row.registrationId ?? row.studentId ?? index}>
+            <tr key={row.registrationId ?? row.studentId ?? index} {...rowLink(row.studentId && onOpen ? () => onOpen(row.studentId!) : undefined)}>
               <td><StudentPhoto lazy size={34} name={row.studentName} photoUrl={row.hasPhoto ? row.photoUrl : undefined} /></td>
               <td className="admin-nowrap"><strong>{dash(row.studentName)}</strong></td>
               <td className="admin-nowrap">{dash(registrationNumberOf(row))}</td>

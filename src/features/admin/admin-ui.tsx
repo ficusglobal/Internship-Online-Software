@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Check, Copy, LoaderCircle, Pencil, Plus, Power, Search, Trash2, X } from "lucide-react";
 import { ApiError } from "../../lib/auth-api";
 import { confirmAction, type ConfirmOptions } from "../../shared/components/confirm-dialog";
@@ -11,6 +11,34 @@ export type FieldErrors = Record<string, string>;
 export function describeError(err: unknown): { message: string; fields: FieldErrors } {
   if (err instanceof ApiError) return { message: err.message, fields: err.fieldErrors };
   return { message: err instanceof Error ? err.message : "Something went wrong. Please try again.", fields: {} };
+}
+
+// Elements inside a row that keep their own action when clicked
+const ROW_CONTROLS = "button, a, input, select, textarea, label, summary, [role='button'], [role='option'], [role='listbox']";
+
+// A table row that runs its main action (Edit, Details, Review …) when clicked anywhere. Clicks on the row's own
+// buttons and links keep their own action, and selecting text in a row opens nothing. Rows whose action also has
+// a button in the row need no keyboard stop of their own; `focusable` gives one (Enter / Space) to rows without.
+export function rowLink(onOpen: (() => void) | undefined, focusable = false) {
+  if (!onOpen) return {};
+  return {
+    className: "admin-row-link",
+    ...(focusable ? { tabIndex: 0 } : {}),
+    onClick: (event: MouseEvent<HTMLTableRowElement>) => {
+      if ((event.target as HTMLElement).closest(ROW_CONTROLS)) return;
+      if (window.getSelection()?.toString()) return;
+      onOpen();
+    },
+    ...(focusable
+      ? {
+          onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => {
+            if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+            event.preventDefault();
+            onOpen();
+          },
+        }
+      : {}),
+  };
 }
 
 // Confirmation for deleting a record

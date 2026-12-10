@@ -57,6 +57,10 @@ cyber-cafe assisted registration, acceptance letters with QR verification, and a
     while it is open (`{editor && <XModal …/>}`) so each opening starts from fresh values.
   - Deleting or emailing asks first in a confirm modal (`confirmAction`, host mounted in `AdminDashboard`), never `window.confirm`.
   - Row actions go through `useRowAction` (busy state, toast, confirm). Server field errors show inline in the modal.
+  - The actions column (Actions / Details) is always the **last** column and is pinned to the right: give the table the class
+    `has-actions` (`TableSkeleton` does it when the last heading is Actions/Details). Every row runs its main action on click
+    with `<tr {...rowLink(open)}>` from `admin-ui.tsx` (Edit for master data and WhatsApp groups, Details for students and
+    letters, Review for consents, open for cafes); clicks on the row's own buttons keep their own action.
 - **Loading and failures** (every screen that calls the API): while data loads show a skeleton shaped like the loaded content
   (`shared/components/skeleton.tsx`: `TableSkeleton` takes the real column headings and row height; `SkeletonRegion` announces
   "Loading" to screen readers) so nothing moves when data arrives (CLS ≈ 0). When a request fails show `ErrorState`
@@ -184,14 +188,14 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
 - Cafe routes: `/cyber-cafe/students[/:studentId]`, `/cyber-cafe/internship-registration`. Admin: `/admin/cafes[/:cafeId]`.
 - Student details are one field per pill (`DetailPills`); tables have one detail per column. `PAGE_SIZES` = 10, 50, 100, 200, 500 (default 10); every table row is exactly 60px (`app-shell.css`, long values are cut with an ellipsis).
 - Login pages link to their sign-up (student ↔ register, cafe ↔ cafe register).
-- **Photo** (optional, API guide "Student photo"): `features/photo/photo-upload.tsx` (registration step 5 "1 · Photo", and the letter page card) resizes in the browser (`lib/photo.ts`: JPG/PNG, ≥100×100, ≤500 KB) then `POST /student/registrations/{id}/photo`. The image needs the token, so it is loaded as a blob (`lib/use-photo-url.ts`, `shared/components/student-photo.tsx`). Shown on the letter (top right, 3×3.5 cm), student home, admin student profile, student tables (Photo column) and the public verify page (`photoUrl` is public there).
+- **Photo** (optional, API guide "Student photo"): `features/photo/photo-upload.tsx` (registration step 5 "1 · Photo", and the letter page card) resizes in the browser (`lib/photo.ts`: JPG/PNG, ≥100×100, ≤500 KB) then `POST /student/registrations/{id}/photo`. The image needs the token, so it is loaded as a blob (`lib/use-photo-url.ts`, `shared/components/student-photo.tsx`). Not on the acceptance letter. Shown on student home, admin student profile, student tables (Photo column) and the public verify page (`photoUrl` is public there).
 - Public pages have no contact strip; contact details (training@ficusglobal.com) are in the home page footer. Printed certificates keep their own email.
 - Sign-in screens (student / cafe / admin) use `features/auth/login-hero.tsx` + `styles/login-screen.css` (classes `login-screen`, `login-hero`, `signin-panel`; the old `.auth-page` rules are not used there).
 - Logo: `shared/components/brand-logo.tsx` (globe + wordmark like the letter) is used in the site header, admin/cafe shell, student home, letter page and verify page. Student home (`features/student/student-home.tsx`) has a hero with the profile picture (`profile-photo.tsx`, same photo as the letter), progress steps and quick-action cards.
 - Registration card (`styles/registration-polish.css`): two-pane on ≥1100px (gradient step rail on the left, form on the right), roomier fields; below that the old horizontal stepper.
 - Home page (`features/home/home-page.tsx`, `home-data.ts`, `home-content.ts`, `styles/home-page.css`): banner (auto-sliding Student / Cyber cafe carousel, no tabs; Pexels photos from India `src/assets/banner-*.webp`), course cards (public `/public/master/courses` + `/batches` for the fee), features, cyber cafe partner banner, FAQ (student / cafe; answers describe real features — keep them in sync). Sign-in screens were simplified again (no floating letter, calmer gradient).
 - Header: Home / Features / FAQ / Contact scroll to #sections on the home page and the lit tab follows the scroll (scroll-spy in `site-nav.tsx`, listeners removed on unmount). `shared/components/whatsapp-fab.tsx`: floating 'Need support' WhatsApp button (wa.me/917654441009) on public pages, bounces every 7s, timers cleared on unmount.
-- After payment: `/student/payment-success` (`features/payment/payment-success.tsx`, also used by the cyber cafe workspace) with the button "Generate / View acceptance letter" (POST /acceptance-letters/registrations/{id}, retried once on 409/5xx), then the letter page. The letter QR encodes the backend's `verificationUrl` (rebuilt from `verificationCode` if it lacks the code) and the code is printed under it.
+- After payment: `/student/payment-success` (`features/payment/payment-success.tsx`, also used by the cyber cafe workspace) with the button "Generate / View acceptance letter" (POST /acceptance-letters/registrations/{id}, retried once on 409/5xx), then the letter page. The letter QR encodes the backend's `verificationUrl` (rebuilt from `verificationCode` if it lacks the code) (the code itself is not printed on the letter).
 - QR address (`verificationUrl()` in `lib/acceptance-letter.ts`): the backend's `verificationUrl` is drawn as given; it is rebuilt from the code on this site only when missing, without the code, or on a placeholder/local host (yourdomain.com, example.*, localhost). The verify page also accepts `/verify-letter` (type or paste a code or whole address, `cleanCode()`).
 - API guide 1 Dec 2026: student list size is 1–500 (one request); dropdown/master lists arrive A–Z from the backend (Others last) and are shown as received (no frontend sorting; sessions are reversed to show the newest first); admin café list is A–Z by shop name. Student lists are paged by the server: each request sends `page` and `size` (no sort parameter exists, so newest first). Consent file limit is 1 MB. A 401 on a call that sends the stored token fires `SESSION_EXPIRED_EVENT` → App signs out and opens that role's login. `acceptanceLetterApi.generate` retries once on 409/5xx.
 - Logo image: `src/assets/ficus_logo_small.png` (embedded in the build by `assetsInlineLimit` in `vite.config.ts`), made from `src/assets/ficus_logo.png` (transparent cut-out of your `ficus_logo.jpeg`, kept next to it) is used by BrandLogo (all headers), the letter + certificate header and the favicon (index.html).
@@ -208,4 +212,19 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
   - The profile picture is only in the last registration step. Student home progress includes the consent letter's review status.
   - Cyber cafes are Active (API `isVerified`) or Inactive (the default); Activate = `/verify`, Deactivate/Reject = `/unverify` with a reason.
   - `DropdownSelector` floats by default, so tables and scrolling cards never hide its list.
-  - Add batch has "Backdated entry" (past start date); the API documents that create refuses past start dates, so the backend must allow it.
+  - Add batch asks "When does this batch start?" (New batch / Backdated entry). The API refuses a past start date on create but
+    accepts it in an update, so a backdated batch is created starting today, then PUT with its real dates (`createBackdated` in
+    `admin-courses.tsx`); if that second call fails the admin is told to fix the date with Edit (no second create).
+- **Export (10 Dec 2026)**: `StudentListPanel exportScope` adds an "Export" button + popover (`features/admin/student-export.tsx`).
+  `"university"` (admin student list): university and college required, registration dates optional. `"dates"` (cafe's own list,
+  admin cafe detail): dates only. It reads every page of the same list API (`size=500`, `fetchAllStudents` in `lib/student-export.ts`)
+  and saves Excel (`lib/xlsx.ts`, a small built-in .xlsx writer, no library) or PDF (jspdf, main columns). The last export's choices
+  open the next one. Phones show the popover as a bottom sheet. Nothing found = a red error toast, the popover stays open.
+- `AppShell` (admin + cafe): on ≥900px a header button collapses the sidebar to icons (76px, tooltips name the sections);
+  kept in localStorage `sidebarCollapsed`. Phones keep the slide-in menu. Error toasts are red (`styles/toast.css`).
+- Letter: the stamp sits on the left margin just below "Thank you." (`.fg-letter-sign` has a negative top margin; `.fg-letter-sign-block`
+  keeps 96px for stamp + signature). The footer sits about 30px below the bottom orange band.
+- The photo upload does not say "optional" anywhere.
+- Letter: the signature starts on the left margin, centred on the stamp's height; the filled-in details (`.fg-fill`) are black, like
+  a black pen; the footer is three columns, each line with an icon: address + www.ficusglobal.com |
+  info@ficusglobal.com + training@ficusglobal.com | +91-8051333007 (call) + +91-7654441009 (WhatsApp, the site's chat number).

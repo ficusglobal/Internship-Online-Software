@@ -8,7 +8,7 @@ import { ErrorState } from "../../shared/components/error-state";
 import { Pagination } from "../../shared/components/pagination";
 import { TableSkeleton } from "../../shared/components/skeleton";
 import { COURSE_LABEL } from "../../constants/labels";
-import { describeError, EmptyState, FormAlert, Loading, Panel, SearchInput } from "./admin-ui";
+import { describeError, EmptyState, FormAlert, Loading, Panel, rowLink, SearchInput } from "./admin-ui";
 
 // Issued acceptance letters, searched by college and session (read-only: letters are issued after payment)
 export function LettersSection({ onOpenStudent }: { onOpenStudent: (studentId: string) => void }) {
@@ -108,7 +108,7 @@ export function LettersSection({ onOpenStudent }: { onOpenStudent: (studentId: s
       ) : view.rows ? (
         <>
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <table className="admin-table has-actions">
               <thead>
                 <tr>
                   <th>Letter no.</th>
@@ -121,7 +121,7 @@ export function LettersSection({ onOpenStudent }: { onOpenStudent: (studentId: s
               </thead>
               <tbody>
                 {view.rows.map((letter) => (
-                  <tr key={letter.letterNumber}>
+                  <tr key={letter.letterNumber} {...rowLink(letter.studentId ? () => onOpenStudent(letter.studentId!) : undefined)}>
                     <td className="admin-nowrap">{letter.letterNumber}</td>
                     <td>{letter.studentName ?? "—"}</td>
                     <td>{letter.collegeName ?? "—"}</td>

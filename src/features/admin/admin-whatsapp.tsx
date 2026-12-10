@@ -30,6 +30,7 @@ import {
   SearchInput,
   useAdminForm,
   useRowAction,
+  rowLink,
 } from "./admin-ui";
 
 // WhatsappGroupService.validateUrl: an invite link, no spaces, at most 1000 characters
@@ -140,7 +141,7 @@ export function WhatsappSection() {
       ) : view.rows ? (
         <>
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <table className="admin-table has-actions">
               <thead>
                 <tr>
                   <th>Group</th>
@@ -158,7 +159,7 @@ export function WhatsappSection() {
                   const active = group.isActive !== false;
                   const busy = rows.busyKey === `g${group.id}`;
                   return (
-                    <tr key={group.id}>
+                    <tr key={group.id} {...rowLink(() => setEditor({ group }))}>
                       <td>{group.groupName}</td>
                       <td>
                         {group.groupUrl.startsWith(INVITE_PREFIX) ? (

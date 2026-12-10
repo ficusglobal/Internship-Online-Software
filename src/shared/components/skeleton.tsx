@@ -59,13 +59,16 @@ interface TableSkeletonProps {
   label?: string;
 }
 
+// A last column with these headings is pinned to the right, as in the loaded tables
+const ACTION_HEADINGS = ["Actions", "Details"];
+
 // A table-shaped placeholder: same card, header and row heights as the loaded table, so the page does not jump
 export function TableSkeleton({ headers, rows = 8, rowHeight: _ignored, toolbar = false, pager = true, label = "Loading" }: TableSkeletonProps) {
   return (
     <SkeletonRegion label={label} className="skeleton-table-region">
       {toolbar && <Skeleton height={40} radius={10} className="skeleton-toolbar" />}
       <div className="admin-table-wrap skeleton-table-wrap">
-        <table className="admin-table">
+        <table className={`admin-table ${ACTION_HEADINGS.includes(headers[headers.length - 1]) ? "has-actions" : ""}`}>
           <thead>
             <tr>
               {headers.map((header) => (

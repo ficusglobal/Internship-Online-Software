@@ -140,7 +140,7 @@ export function AdminDashboard({ name, accountRole, onLogout }: AdminDashboardPr
           {section === "students" && (
             <>
               {/* The list is /admin/students (SUPER_ADMIN only); a university admin only has the lookup */}
-              {superAdmin && !studentId && <StudentListPanel title="Students" text="All registered students. Filters, search and page are kept in the address, so a view can be shared." fetchPage={adminApi.students} source={adminFilterSource} showRegisteredBy onOpen={openStudent} emptyText="No students registered yet." />}
+              {superAdmin && !studentId && <StudentListPanel title="Students" text="All registered students. Filters, search and page are kept in the address, so a view can be shared." fetchPage={adminApi.students} source={adminFilterSource} showRegisteredBy exportScope="university" onOpen={openStudent} emptyText="No students registered yet." />}
               <StudentsSection canEdit={superAdmin} initialId={studentId} onLookup={openStudent} onBack={superAdmin ? () => choose("students") : undefined} />
             </>
           )}

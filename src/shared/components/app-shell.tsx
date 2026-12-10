@@ -1,4 +1,4 @@
-import { GraduationCap, LogOut, type LucideIcon, Menu, X } from "lucide-react";
+import { LogOut, type LucideIcon, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { BrandLogo } from "./brand-logo";
 import { Button } from "./ui";
@@ -36,10 +36,19 @@ interface AppShellProps {
   children: ReactNode;
 }
 
+const COLLAPSED_KEY = "sidebarCollapsed";
+
 // The signed-in layout shared by the admin panel and the cyber cafe workspace: a header, a sidebar
 // (a slide-in menu on phones) and the page. Both roles therefore look and behave the same.
 export function AppShell({ badge, userName, userRole, groups, soon = [], active, onChoose, onLogout, headerActions, className = "", children }: AppShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  // Laptop and up: the sidebar can shrink to its icons; the choice is kept for the next visit
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === "1");
+  const toggleCollapsed = () =>
+    setCollapsed((value) => {
+      localStorage.setItem(COLLAPSED_KEY, value ? "0" : "1");
+      return !value;
+    });
 
   // Table cells are cut to one line (rows are a fixed 100px): hovering a cut value shows all of it
   useEffect(() => {
@@ -58,7 +67,7 @@ export function AppShell({ badge, userName, userRole, groups, soon = [], active,
   };
 
   return (
-    <div className={`admin-app admin-scope ${className}`}>
+    <div className={`admin-app admin-scope ${collapsed ? "is-nav-collapsed" : ""} ${className}`}>
       <header className="admin-topbar">
         <button
           type="button"
@@ -68,6 +77,17 @@ export function AppShell({ badge, userName, userRole, groups, soon = [], active,
           onClick={() => setMenuOpen((open) => !open)}
         >
           {menuOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
+        <button
+          type="button"
+          className="admin-collapse-button"
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
+          aria-controls="admin-sections"
+          onClick={toggleCollapsed}
+        >
+          {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
         </button>
         <div className="admin-brand">
           <BrandLogo />
@@ -90,7 +110,7 @@ export function AppShell({ badge, userName, userRole, groups, soon = [], active,
 
       <div className="admin-body">
         {menuOpen && <button type="button" className="admin-nav-scrim" aria-label="Close menu" onClick={() => setMenuOpen(false)} />}
-        <nav className={`admin-nav ${menuOpen ? "is-open" : ""}`} aria-label="Sections">
+        <nav id="admin-sections" className={`admin-nav ${menuOpen ? "is-open" : ""}`} aria-label="Sections">
           {groups.map((group) => (
             <div className="admin-nav-group" key={group.heading || "top"}>
               {group.heading && <p className="admin-nav-heading">{group.heading}</p>}
@@ -102,6 +122,8 @@ export function AppShell({ badge, userName, userRole, groups, soon = [], active,
                     type="button"
                     className={`admin-nav-item ${active === item.id ? "active" : ""}`}
                     aria-current={active === item.id ? "page" : undefined}
+                    // The label is hidden while the sidebar is collapsed: the tooltip names the section
+                    title={collapsed ? item.label : undefined}
                     onClick={() => choose(item.id)}
                   >
                     <span className="admin-nav-icon">
@@ -119,7 +141,7 @@ export function AppShell({ badge, userName, userRole, groups, soon = [], active,
               {soon.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <button key={item.label} type="button" className="admin-nav-item" disabled title="Not available yet">
+                  <button key={item.label} type="button" className="admin-nav-item" disabled title={collapsed ? `${item.label}: not available yet` : "Not available yet"}>
                     <span className="admin-nav-icon">
                       <Icon size={17} />
                     </span>

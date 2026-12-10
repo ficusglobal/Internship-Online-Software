@@ -10,6 +10,7 @@ import { Pagination } from "../../shared/components/pagination";
 import { describeError, EmptyState, FormAlert, optionalNumber, optionsOf, Panel, SearchInput } from "./admin-ui";
 import { COURSE_LABEL } from "../../constants/labels";
 import { StudentTable, StudentTableSkeleton } from "./student-table";
+import { StudentExportButton } from "./student-export";
 
 interface Option {
   id: number;
@@ -105,13 +106,16 @@ interface StudentListPanelProps {
   emptyText: string;
   // The card fills the window and the table scrolls inside it
   fill?: boolean;
+  // An "Export" button (Excel / PDF): "university" asks for a university and a college (and optional dates),
+  // "dates" only for a date range. Left out: no export.
+  exportScope?: "university" | "dates";
 }
 
 // One student list for every role: filters (status, university, college, course, batch, major subject,
 // registration dates, registered by), search,
 // paging and page size are all in the URL (?status=ENROLLED&college=3&q=ravi&page=2&size=50), and the server does
 // the filtering, so any page of any size can be opened from a link.
-export function StudentListPanel({ title, text, fetchPage, fixed, source, showRegisteredBy = false, onOpen, actions, refreshKey = "", emptyText, fill = false }: StudentListPanelProps) {
+export function StudentListPanel({ title, text, fetchPage, fixed, source, showRegisteredBy = false, onOpen, actions, refreshKey = "", emptyText, fill = false, exportScope }: StudentListPanelProps) {
   const [filters, setFilters] = useUrlState(NO_FILTERS);
   const search = useUrlSearch();
   const { page, pageSize, setPage, setPageSize } = useUrlPaging();
@@ -199,7 +203,28 @@ export function StudentListPanel({ title, text, fetchPage, fixed, source, showRe
   const rows: AdminStudentRow[] = result ? result.rows : [];
 
   return (
-    <Panel title={title} text={text} actions={actions} fill={fill}>
+    <Panel
+      title={title}
+      text={text}
+      fill={fill}
+      actions={
+        exportScope || actions ? (
+          <>
+            {exportScope && (
+              <StudentExportButton
+                scope={exportScope}
+                fetchPage={fetchPage}
+                fixed={fixed}
+                source={source}
+                title={title}
+                start={{ university: filters.university, college: filters.college, from: filters.from, to: filters.to }}
+              />
+            )}
+            {actions}
+          </>
+        ) : undefined
+      }
+    >
       {optionsError && (
         <FormAlert
           message={`Some filters could not be loaded: ${optionsError}`}

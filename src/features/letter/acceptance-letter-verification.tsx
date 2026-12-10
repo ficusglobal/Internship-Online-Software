@@ -286,7 +286,7 @@ export function AcceptanceLetterVerification({ code: rawCode, theme, setTheme }:
 
         {/* The acceptance letter itself, built from the verified details */}
         <section className="verify-letter" aria-label="Acceptance letter">
-          <AcceptanceLetterDocument details={letterDetails} studentId={code} photoSrc={data.photoUrl ? photoSrc(data.photoUrl) : undefined} />
+          <AcceptanceLetterDocument details={letterDetails} studentId={code} />
         </section>
 
         <Card className="verify-card">
