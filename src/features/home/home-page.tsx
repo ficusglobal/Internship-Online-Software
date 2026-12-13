@@ -58,11 +58,12 @@ export function HomePage({ onRegister, onLogin, onCafeRegister, onCafeLogin }: H
 
 // ---------------------------------------------------------------- footer
 
-const CONTACTS: Array<{ icon: LucideIcon; label: string; value: string; href?: string }> = [
+const CONTACTS: Array<{ icon: LucideIcon; label: string; value: string; href?: string; wide?: boolean }> = [
   { icon: Mail, label: "Email", value: "training@ficusglobal.com", href: "mailto:training@ficusglobal.com" },
   { icon: Phone, label: "Phone", value: "7654441009", href: "tel:+917654441009" },
   { icon: MessageCircle, label: "WhatsApp", value: "Chat with support", href: "https://wa.me/917654441009" },
-  { icon: MapPin, label: "Address", value: "C-6, Central, Ashoka, Argora, Ranchi, Jharkhand" },
+  { icon: MapPin, label: "Head office", value: "Central Ashoka, Argora, Ranchi", wide: true },
+  { icon: MapPin, label: "Branch office", value: "Oppt. Red Rose Public School, Near S.K College, Thatia, Rosera, Samastipur", wide: true },
 ];
 
 function HomeFooter({ onRegister, onLogin, onCafeRegister, onCafeLogin }: HomePageProps) {
@@ -89,7 +90,7 @@ function HomeFooter({ onRegister, onLogin, onCafeRegister, onCafeLogin }: HomePa
         <section className="home-footer-contact" aria-label="Contact us">
           <h3>Contact us</h3>
           <ul>
-            {CONTACTS.map(({ icon: Icon, label, value, href }) => {
+            {CONTACTS.map(({ icon: Icon, label, value, href, wide }) => {
               const content = (
                 <>
                   <Icon size={18} />
@@ -100,7 +101,7 @@ function HomeFooter({ onRegister, onLogin, onCafeRegister, onCafeLogin }: HomePa
                 </>
               );
               return (
-                <li key={label}>
+                <li key={label} className={wide ? "is-wide" : undefined}>
                   {href ? (
                     <a href={href} {...(href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
                       {content}
@@ -115,7 +116,7 @@ function HomeFooter({ onRegister, onLogin, onCafeRegister, onCafeLogin }: HomePa
         </section>
       </div>
       <div className="home-wrap home-footer-bottom">
-        <small>© 2026 Ficus Global. All rights reserved.</small>
+        <small>© 2026 <strong className="home-footer-brand">Ficus Global</strong>. All rights reserved.</small>
       </div>
     </footer>
   );
@@ -158,7 +159,7 @@ function Hero({ onRegister, onLogin, onCafeRegister, onCafeLogin }: HomePageProp
       title: <>Start your <em>internship journey</em></>,
       text: "Choose your Purposed Course, register online and download an acceptance letter that any college can verify by QR code.",
       hindi: "कोर्स चुनें, पंजीकरण करें और मिनटों में स्वीकृति पत्र पाएं।",
-      points: ["Acceptance letter with QR", "Secure online payment", "Certificate on completion", "Fully online"],
+      points: ["Acceptance letter with QR", "Well Trained Coordinator", "Certificate on completion", "Fully online"],
       primary: { label: "Enroll now", onClick: onRegister, onIntent: () => preload("registration") },
       secondary: { label: "Login", onClick: onLogin },
     },
@@ -308,7 +309,7 @@ function CoursesSection({ catalog, courses, onRegister }: { catalog: { loading: 
         ) : courses.length === 0 ? (
           <p className="home-empty">New courses will be listed here soon.</p>
         ) : (
-          <div className="home-grid">
+          <div className="home-grid home-course-grid">
             {courses.map((course) => (
               <article className="home-card home-course" key={course.id}>
                 <div className="home-course-top">

@@ -1,7 +1,7 @@
 import { Camera, CheckCircle2, LoaderCircle, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { photoApi, type PhotoStatus } from "../../lib/auth-api";
-import { PHOTO_ACCEPT, preparePhoto } from "../../lib/photo";
+import { PHOTO_ACCEPT, PHOTO_MAX_KB, preparePhoto } from "../../lib/photo";
 import { Skeleton } from "../../shared/components/skeleton";
 import { StudentPhoto } from "../../shared/components/student-photo";
 import { toast } from "../../shared/components/toast";
@@ -124,7 +124,7 @@ export function PhotoUpload({ registrationId, authToken, onChange }: PhotoUpload
               <input ref={inputRef} type="file" accept={PHOTO_ACCEPT} disabled={busy} onChange={(event) => void choose(event.target.files?.[0])} />
             </label>
             <small className="consent-hint">
-              JPG or PNG, at least 100 × 100 px. It is resized automatically. / JPG या PNG, कम से कम 100 × 100 px; अपने आप छोटी की जाती है।
+              JPG or PNG, up to {PHOTO_MAX_KB} KB. / JPG या PNG, अधिकतम {PHOTO_MAX_KB} KB।
             </small>
             {busy && (
               <span className="photo-box-state" role="status">

@@ -1,7 +1,7 @@
 import { CheckCircle2, CircleAlert, Clock, Eye, FileUp, LoaderCircle, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { consentApi, type ConsentSummary } from "../../lib/auth-api";
-import { CONSENT_ACCEPT, CONSENT_MAX_MB, checkConsentFile, openFile } from "../../lib/consent";
+import { CONSENT_ACCEPT, CONSENT_MAX_KB, checkConsentFile, openFile } from "../../lib/consent";
 import { toast } from "../../shared/components/toast";
 import { Skeleton } from "../../shared/components/skeleton";
 import { Button } from "../../shared/components/ui";
@@ -167,7 +167,7 @@ export function ConsentUpload({ registrationId, authToken, onChange }: ConsentUp
             />
           </label>
           <small className="consent-hint">
-            PDF, JPG or PNG, up to {CONSENT_MAX_MB} MB. / PDF, JPG या PNG, अधिकतम {CONSENT_MAX_MB} MB।
+            PDF, JPG or PNG, up to {CONSENT_MAX_KB} KB. / PDF, JPG या PNG, अधिकतम {CONSENT_MAX_KB} KB।
           </small>
           {fileError && <small className="field-error">{fileError}</small>}
           <Button type="button" disabled={!file || busy !== ""} onClick={() => void upload()}>

@@ -1026,3 +1026,25 @@ html {
     transition: none;
   }
 }
+
+/* Course cards sit in the middle of the row, however many there are */
+.home-course-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.home-course-grid > .home-course {
+  flex: 0 1 340px;
+  min-width: min(280px, 100%);
+}
+
+/* "Ficus Global" in the copyright line stands out from the rest */
+.home-footer-brand {
+  color: #fbbf24;
+  font-weight: 700;
+}
+
+.home-footer-contact li.is-wide {
+  grid-column: 1 / -1;
+}

@@ -146,9 +146,9 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
             {status ? (
               <>
                 <div className="home-hero-chips">
-                  <span className={`student-chip ${cancelled ? "is-bad" : paid ? "is-ok" : "is-warn"}`}>
-                    {cancelled ? "Cancelled" : paid ? "Payment status: Paid" : "Payment pending"}
-                  </span>
+                  {!paid && (
+                    <span className={`student-chip ${cancelled ? "is-bad" : "is-warn"}`}>{cancelled ? "Cancelled" : "Payment pending"}</span>
+                  )}
                   {status.letter && (
                     <span className="student-chip">
                       <FileText size={13} /> {status.letter.letterNumber}
@@ -247,7 +247,6 @@ function StudentProfile({ student }: { student: Partial<StudentDetails> }) {
     ["Batch / बैच", student.batchName],
     ["Internship registration no.", student.internshipRegistrationNumber],
     ["Registration status / स्थिति", student.registrationStatus],
-    ["Payment status / भुगतान की स्थिति", student.registrationStatus === "CANCELLED" ? "Cancelled" : ISSUED_STATUSES.has(student.registrationStatus ?? "") ? "Paid" : "Pending"],
   ];
   return (
     <section className="student-profile" aria-label="My details">

@@ -228,3 +228,10 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
 - Letter: the signature starts on the left margin, centred on the stamp's height; the filled-in details (`.fg-fill`) are black, like
   a black pen; the footer is three columns, each line with an icon: address + www.ficusglobal.com |
   info@ficusglobal.com + training@ficusglobal.com | +91-8051333007 (call) + +91-7654441009 (WhatsApp, the site's chat number).
+- **Changes 12 Dec 2026**: consent letter and photo uploads are limited to **400 KB** in the portal (`CONSENT_MAX_KB` in `lib/consent.ts`,
+  `PHOTO_MAX_KB` in `lib/photo.ts`; the backend allows more). The photo hint shows only the KB limit. Photo heading: "Upload Profile Image".
+  Registration: step 2 is "Personal Details"; the college dropdown shows the college name only; the review page shows one value per row
+  (University, College, Purposed Course, Batch, Degree, Department, Semester, …, no district). No payment status is shown to students
+  (student home, payment-success page, acceptance letter page; the "Complete payment" card for unpaid students stays).
+  Home footer: Head office (Central Ashoka, Argora, Ranchi) and Branch office (Rosera, Samastipur); "Ficus Global" in the copyright is amber.
+  The letter footer keeps its own address.

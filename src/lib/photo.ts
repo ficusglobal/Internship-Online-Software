@@ -1,7 +1,8 @@
-// Student photo rules (API guide, "Student photo"): JPG or PNG by the file's content, at most 500 KB,
+// Student photo rules (API guide, "Student photo"): JPG or PNG by the file's content, at most 400 KB here (the backend allows 500 KB),
 // at least 100 x 100 px. Phone photos are 2-5 MB, so a photo is resized in the browser before it is uploaded.
 export const PHOTO_ACCEPT = ".jpg,.jpeg,.png,image/jpeg,image/png";
-export const PHOTO_MAX_BYTES = 500 * 1024;
+export const PHOTO_MAX_KB = 400;
+export const PHOTO_MAX_BYTES = PHOTO_MAX_KB * 1024;
 export const PHOTO_MIN_PX = 100;
 // The upload is about 600-800 px wide, which is far more than the 3 x 3.5 cm print needs
 const TARGET_PX = 800;
@@ -29,7 +30,7 @@ function loadImage(file: File): Promise<HTMLImageElement> {
 const toBlob = (canvas: HTMLCanvasElement, quality: number) =>
   new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
 
-// Checks the chosen file and returns a JPEG that satisfies the upload rules (resized, under 500 KB).
+// Checks the chosen file and returns a JPEG that satisfies the upload rules (resized, under PHOTO_MAX_KB).
 // Rejects with a message that can be shown to the student as is.
 export async function preparePhoto(file: File): Promise<File> {
   if (file.size === 0) throw new Error("The selected file is empty. / चुनी गई फ़ाइल खाली है।");
@@ -56,5 +57,5 @@ export async function preparePhoto(file: File): Promise<File> {
     const blob = await toBlob(canvas, quality);
     if (blob && blob.size <= PHOTO_MAX_BYTES) return new File([blob], "photo.jpg", { type: "image/jpeg" });
   }
-  throw new Error("The photo is too large. Maximum size is 500 KB. / फोटो बहुत बड़ी है, अधिकतम 500 KB।");
+  throw new Error(`The photo is too large. Maximum size is ${PHOTO_MAX_KB} KB. / फोटो बहुत बड़ी है, अधिकतम ${PHOTO_MAX_KB} KB।`);
 }

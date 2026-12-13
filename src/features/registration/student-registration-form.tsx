@@ -88,7 +88,7 @@ const initialValues: RegistrationValues = {
 // The account is created at "Review"; the consent letter and the payment (one step) need the account.
 const STEPS: StepInfo[] = [
   { label: "Verify", title: "Verify your mobile and email" },
-  { label: "Details", title: "About you and your college" },
+  { label: "Details", title: "Personal Details and your college" },
   { label: "Academic", title: "Academic details" },
   { label: "Review", title: "Review and create account" },
   { label: "Pay", title: "Consent letter and payment" },
@@ -300,7 +300,6 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
         const mobileOk = mobile.status === "available" || mobile.status === "error";
 
         const selectedUniversity = options.universities.find((item) => String(item.id) === values.universityId);
-        const selectedDistrict = options.districts.find((item) => String(item.id) === values.districtId);
         const selectedCollege = options.colleges.find((item) => String(item.id) === values.collegeId);
         const selectedCourse = options.courses.find((item) => String(item.id) === values.courseId);
         const selectedBatch = session?.batch ?? options.batches.find((item) => String(item.id) === values.batchId);
@@ -794,7 +793,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
           <>
             {section(
               <UserRound size={16} />,
-              "About you / आपके बारे में",
+              "Personal Details / व्यक्तिगत विवरण",
               <>
                 <div className="reg-field">
                   <label htmlFor="reg-fullName">Full name / पूरा नाम</label>
@@ -876,7 +875,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                     onValueChange={(value) => setFieldValue("collegeId", value)}
                     onBlur={() => setFieldTouched("collegeId", true)}
                     disabled={!values.universityId || !values.districtId || options.collegesLoading || !options.colleges.length}
-                    options={options.colleges.map((item) => ({ value: String(item.id), label: item.city ? `${item.name} · ${item.city}` : item.name }))}
+                    options={options.colleges.map((item) => ({ value: String(item.id), label: item.name }))}
                     placeholder={
                       options.collegesLoading
                         ? "Loading colleges…"
@@ -1088,11 +1087,17 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
               {summary("Email", <>{email} <span className="reg-ok">verified</span></>, VERIFY)}
               {summary("Name", values.fullName, DETAILS)}
               {summary("Parent / guardian", values.fatherName, DETAILS)}
-              {summary("College", selectedCollege && `${selectedCollege.name} · ${selectedUniversity?.name ?? ""} · ${selectedDistrict?.name ?? ""}`, DETAILS)}
-              {summary(COURSE_LABEL, selectedCourse && [selectedCourse.name, selectedBatch?.batchName].filter(Boolean).join(" · "), DETAILS)}
-              {summary("Degree", [selectedDegree?.label, departmentName, values.semester && `Semester ${values.semester}`].filter(Boolean).join(" · "), ACADEMIC)}
-              {summary("Session / subject", [selectedSession?.name, selectedSubject?.name].filter(Boolean).join(" · "), ACADEMIC)}
-              {summary("Registration / roll no.", `${values.registrationNumber} / ${values.collegeRollNumber}`, ACADEMIC)}
+              {summary("University", selectedUniversity?.name, DETAILS)}
+              {summary("College", selectedCollege?.name, DETAILS)}
+              {summary(COURSE_LABEL, selectedCourse?.name, DETAILS)}
+              {summary("Batch", selectedBatch?.batchName, DETAILS)}
+              {summary("Degree", selectedDegree?.label, ACADEMIC)}
+              {summary("Department", departmentName, ACADEMIC)}
+              {summary("Semester", values.semester && `Semester ${values.semester}`, ACADEMIC)}
+              {summary("Academic session", selectedSession?.name, ACADEMIC)}
+              {summary("Major subject", selectedSubject?.name, ACADEMIC)}
+              {summary("Registration no.", values.registrationNumber, ACADEMIC)}
+              {summary("Roll no.", values.collegeRollNumber, ACADEMIC)}
             </dl>
             {section(
               <ShieldCheck size={16} />,
@@ -1131,7 +1136,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
           <>
             {section(
               <Camera size={16} />,
-              "1 · Profile picture / प्रोफ़ाइल फोटो",
+              "1 · Upload Profile Image / प्रोफ़ाइल फोटो अपलोड करें",
               <>
                 <p className="reg-lead">
                   Add a passport-size photo. It is printed on the acceptance letter and shown to the college when the QR code is scanned.

@@ -334,7 +334,7 @@ export function AcceptanceLetter({
 
           {registrationId && !cancelled && (
             <Card className="info-card">
-              <h3>Photo / फोटो</h3>
+              <h3>Upload Profile Image / प्रोफ़ाइल फोटो</h3>
               <PhotoUpload registrationId={registrationId} authToken={authToken} onChange={(status) => setPhotoPath(status.hasPhoto ? status.photoUrl : undefined)} />
             </Card>
           )}
@@ -412,12 +412,6 @@ export function AcceptanceLetter({
                 { label: "Roll No", value: details?.collegeRollNumber },
               ]}
             />
-          </Card>
-          <Card className="info-card">
-            <h3>Payment</h3>
-            <ul>
-              <li><strong>Payment status:</strong> {cancelled ? "Cancelled" : paid ? "Paid" : "Pending"}</li>
-            </ul>
           </Card>
         </div>
       </section>

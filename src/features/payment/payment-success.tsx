@@ -57,7 +57,6 @@ export function PaymentSuccess({ details, authToken, onOpenLetter, onLogout, onR
     { label: COURSE_LABEL, value: student.courseName },
     { label: "Batch", value: student.batchName },
     { label: "College", value: student.collegeName },
-    { label: "Payment status", value: student.paymentStatus === "PAID" || student.registrationStatus === "ENROLLED" ? "Paid" : undefined },
   ].filter((item) => item.value);
 
   return (

@@ -1,8 +1,8 @@
 import type { ConsentSummary } from "./auth-api";
 
-// Mirrors the backend rules (FileStorageService): PDF, JPG or PNG, at most 1 MB (API guide),
+// Backend rules (FileStorageService): PDF, JPG or PNG; the portal allows at most 400 KB (the backend 1 MB),
 // with the type decided by the file's first bytes rather than its name. The backend checks again.
-export const CONSENT_MAX_MB = 1;
+export const CONSENT_MAX_KB = 400;
 export const CONSENT_ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
 
 const SIGNATURES: number[][] = [
@@ -14,8 +14,8 @@ const SIGNATURES: number[][] = [
 // Returns an error message, or "" when the file can be uploaded
 export async function checkConsentFile(file: File): Promise<string> {
   if (file.size === 0) return "The selected file is empty. / चुनी गई फ़ाइल खाली है।";
-  if (file.size > CONSENT_MAX_MB * 1024 * 1024) {
-    return `The file is too large. Maximum size is ${CONSENT_MAX_MB} MB. / फ़ाइल ${CONSENT_MAX_MB} MB से बड़ी है।`;
+  if (file.size > CONSENT_MAX_KB * 1024) {
+    return `The file is too large. Maximum size is ${CONSENT_MAX_KB} KB. / फ़ाइल ${CONSENT_MAX_KB} KB से बड़ी है।`;
   }
   const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
   const known = SIGNATURES.some((signature) => signature.every((byte, index) => head[index] === byte));

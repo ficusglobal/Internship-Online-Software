@@ -304,3 +304,24 @@
     padding: 18px 28px;
   }
 }
+
+/* Registration page: light lavender with the site's faint grid (as on the home banner and sign-in screens)
+   and soft violet / sky glows, so the white card stands out */
+.reg-page {
+  background:
+    linear-gradient(rgba(103, 84, 216, 0.06) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgba(103, 84, 216, 0.06) 1px, transparent 1px) 0 0 / 40px 40px,
+    radial-gradient(40rem 26rem at 10% 6%, rgba(124, 92, 255, 0.22), transparent 70%),
+    radial-gradient(36rem 24rem at 94% 14%, rgba(56, 189, 248, 0.18), transparent 70%),
+    radial-gradient(42rem 26rem at 75% 105%, rgba(167, 139, 250, 0.2), transparent 70%),
+    #f4f1ff;
+}
+
+[data-theme="dark"] .reg-page {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 40px 40px,
+    radial-gradient(40rem 26rem at 10% 6%, rgba(124, 92, 255, 0.25), transparent 70%),
+    radial-gradient(36rem 24rem at 94% 14%, rgba(56, 189, 248, 0.12), transparent 70%),
+    #12121f;
+}
