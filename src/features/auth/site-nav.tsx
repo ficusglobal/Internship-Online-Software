@@ -33,7 +33,7 @@ interface NavLink {
 
 const LINKS: NavLink[] = [
   { key: "home", page: "home", label: "Home", icon: Home },
-  { key: "features", label: "We Provide", section: "features", icon: Sparkles },
+  { key: "features", label: "Features", section: "features", icon: Sparkles },
   { key: "faq", label: "FAQ", section: "faq", icon: CircleHelp },
   { key: "contact", label: "Contact", section: "contact", icon: Mail },
 ];
