@@ -124,6 +124,60 @@
   text-decoration: underline;
 }
 
+/* "New registration" sits under "Sign in", so the heading keeps its width */
+.reg-head-actions {
+  display: flex;
+  flex: none;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.reg-head .reg-restart {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.reg-head .reg-restart:hover:not(:disabled) {
+  border-color: var(--purple);
+  color: var(--purple);
+}
+
+.reg-head .reg-restart:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (max-width: 640px) {
+  .reg-head-actions {
+    gap: 6px;
+  }
+
+  .reg-restart-long {
+    display: none;
+  }
+
+  .reg-head .reg-restart {
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: 0.76rem;
+  }
+}
+
 /* ---------------------------------------------------------------- stepper */
 
 .reg-stepper {

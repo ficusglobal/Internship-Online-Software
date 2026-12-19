@@ -1,6 +1,7 @@
 import { Download, LoaderCircle } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { downloadLetterPdf } from "../../lib/acceptance-letter";
+import { signatureImage } from "../../lib/signature";
 import { useAsync } from "../../lib/use-async";
 import { ErrorState } from "../../shared/components/error-state";
 import { Modal } from "../../shared/components/modal";
@@ -32,8 +33,9 @@ export function AttendanceSheetModal({ description, load, loadKey = "", note, ch
     if (!sheetRef.current || !data) return;
     setDownloading(true);
     try {
-      // The signature font must be ready, or the PDF falls back to another one
-      await document.fonts?.load('24px "Ficus Signature"').catch(() => undefined);
+      // The signature must be drawn and on the page, or the PDF misses it
+      await signatureImage(data.supervisorName ?? "");
+      await new Promise((resolve) => setTimeout(resolve));
       const reference = (data.universityRegistrationNumber || data.studentName || "student").replace(/[^\w-]+/g, "-");
       await downloadLetterPdf(sheetRef.current, `Attendance-Sheet-${reference}.pdf`);
       toast.success("Attendance sheet downloaded successfully.");

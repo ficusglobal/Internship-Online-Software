@@ -17,9 +17,10 @@ interface RazorpayOptions {
   name: string;
   description: string;
   order_id?: string;
-  prefill: { name: string; email: string; contact: string };
+  // The student's email is deliberately not sent to Razorpay
+  prefill: { name: string; contact: string };
   // Locks the prefilled values, so the dialog shows the student's own details and they cannot be changed there
-  readonly?: { name?: boolean; email?: boolean; contact?: boolean };
+  readonly?: { name?: boolean; contact?: boolean };
   notes?: Record<string, string>;
   theme: { color: string };
   handler: (response: RazorpaySuccessResponse) => void;
@@ -42,7 +43,7 @@ export interface PaymentRequest {
   // The heading of the Checkout dialog (default "Ficus Global"); the student's name goes here because Checkout shows it large
   title?: string;
   description: string;
-  customer: { name: string; email: string; contact: string };
+  customer: { name: string; contact: string };
   notes?: Record<string, string>;
   // Set once the backend creates Razorpay orders; without it checkout runs in
   // order-less test mode.
@@ -104,7 +105,7 @@ export async function collectPayment(request: PaymentRequest): Promise<PaymentRe
       description: request.description,
       order_id: request.orderId,
       prefill: request.customer,
-      readonly: { name: Boolean(request.customer.name), email: Boolean(request.customer.email), contact: Boolean(request.customer.contact) },
+      readonly: { name: Boolean(request.customer.name), contact: Boolean(request.customer.contact) },
       notes: request.notes,
       theme: { color: "#1f7fc4" },
       handler: (response) =>

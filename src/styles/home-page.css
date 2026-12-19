@@ -962,12 +962,16 @@ html {
 
 .hp-slide-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 12rem));
+  grid-template-columns: repeat(2, max-content);
   gap: 12px;
 }
 
 .hp-slide-actions .home-btn {
   min-height: 50px;
+}
+
+.hp-slide-actions .home-btn svg {
+  flex: none;
 }
 
 .hp-slide-image {

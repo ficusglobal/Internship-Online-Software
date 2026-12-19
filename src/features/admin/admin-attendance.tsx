@@ -12,6 +12,7 @@ import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { ErrorState } from "../../shared/components/error-state";
 import { Pagination } from "../../shared/components/pagination";
 import { TableSkeleton } from "../../shared/components/skeleton";
+import { DateTimeField } from "../../shared/components/date-time-field";
 import { Button, Input } from "../../shared/components/ui";
 import { AttendanceApprovals } from "./admin-attendance-approvals";
 import { RowCheckbox, sourceLabel, useSelection } from "./admin-attendance-shared";
@@ -214,12 +215,11 @@ function DailyAttendance({ batch, date, onDate }: { batch: InternshipBatch; date
         <div className="admin-toolbar">
           <label>
             Date
-            <Input
-              type="date"
+            <DateTimeField
               max={todayIso()}
               value={dateInput}
-              onChange={(event) => {
-                const value = event.target.value;
+              clearable={false}
+              onValueChange={(value) => {
                 setDateInput(value);
                 // A year still being typed ("0002") is not a date to load yet
                 if (value >= "2000-01-01" && value <= todayIso()) onDate(value);

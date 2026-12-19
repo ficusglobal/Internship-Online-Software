@@ -5,6 +5,7 @@ import type { StudentFilters, StudentPage } from "../../lib/student-page";
 import { useAsync } from "../../lib/use-async";
 import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { toast } from "../../shared/components/toast";
+import { DateTimeField } from "../../shared/components/date-time-field";
 import { describeError, optionalNumber, optionsOf, todayIso } from "./admin-ui";
 import type { FilterSource } from "./student-list-panel";
 import "../../styles/student-export.css";
@@ -321,11 +322,11 @@ function ExportPanel({ scope, fetchPage, fixed, source, start, title, anchor, on
         <div className="student-export-range">
           <label>
             From
-            <input type="date" max={to || todayIso()} value={from} onChange={(event) => { setFrom(event.target.value); clearError("from"); clearError("to"); }} />
+            <DateTimeField max={to || todayIso()} value={from} onValueChange={(value) => { setFrom(value); clearError("from"); clearError("to"); }} />
           </label>
           <label>
             To
-            <input type="date" min={from || undefined} max="9999-12-31" value={to} onChange={(event) => { setTo(event.target.value); clearError("to"); }} />
+            <DateTimeField min={from || undefined} max="9999-12-31" value={to} onValueChange={(value) => { setTo(value); clearError("to"); }} />
           </label>
         </div>
         {(errors.from || errors.to) && <small className="student-export-error">{errors.from || errors.to}</small>}

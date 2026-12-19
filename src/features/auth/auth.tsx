@@ -18,6 +18,7 @@ import type { Theme, University } from "../../types";
 import { Button, PasswordInput } from "../../shared/components/ui";
 import { authApi, masterDataApi, type AuthResponse, type StudentDetails } from "../../lib/auth-api";
 import { toast } from "../../shared/components/toast";
+import { ConfirmHost } from "../../shared/components/confirm-dialog";
 import { saveSession, tokenExpiry, type AccountRole } from "../../lib/session";
 import { paths } from "../../lib/routes";
 import { preload, screens } from "../../lib/screens";
@@ -360,6 +361,7 @@ export function SignIn({ view, onAuthenticated, theme, setTheme }: SignInProps) 
     return (
       <main className="reg-page">
         {navigation}
+        <ConfirmHost />
         <div className="reg-stage">
           <Suspense fallback={<RegistrationSkeleton />}>
             <StudentRegistrationForm

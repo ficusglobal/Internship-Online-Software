@@ -74,10 +74,13 @@ export function PaymentSuccess({ details, authToken, onOpenLetter, onLogout, onR
         </span>
         <h1>Payment successful</h1>
         <p>
-          Your registration is confirmed. Generate your acceptance letter now — it carries a QR code with your verification code, and your photo if you uploaded one.
+          Your registration is confirmed.{" "}
+          <span className="action-note">
+            Generate your acceptance letter now — it carries a QR code with your verification code, and your photo if you uploaded one.
+          </span>
         </p>
         <p className="pay-success-hindi" lang="hi">
-          आपका पंजीकरण पक्का हो गया है। अब अपना स्वीकृति पत्र बनाएँ।
+          आपका पंजीकरण पक्का हो गया है। <span className="action-note">अब अपना स्वीकृति पत्र बनाएँ।</span>
         </p>
 
         {items.length > 0 && <DetailPills columns={2} items={items} label="Registration summary" className="pay-success-pills" />}
@@ -88,7 +91,7 @@ export function PaymentSuccess({ details, authToken, onOpenLetter, onLogout, onR
           </p>
         )}
 
-        <Button className="pay-success-action" onClick={() => void generate()} disabled={busy}>
+        <Button className="pay-success-action action-button" onClick={() => void generate()} disabled={busy}>
           {busy ? <LoaderCircle className="spin" size={18} /> : <FileText size={18} />}
           {busy ? "Generating your letter…" : error ? "Try again" : "Generate / View acceptance letter"}
           {!busy && <ArrowRight size={18} />}

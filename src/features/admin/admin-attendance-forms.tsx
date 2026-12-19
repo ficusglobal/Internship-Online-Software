@@ -5,6 +5,7 @@ import { classListProblem, formatDay, formatMinutes, minutesBetween, toTime } fr
 import type { InternshipBatch } from "../../lib/auth-api";
 import { Modal } from "../../shared/components/modal";
 import { toast } from "../../shared/components/toast";
+import { DateTimeField } from "../../shared/components/date-time-field";
 import { Button, Input } from "../../shared/components/ui";
 import { FieldMessage, FormModal, todayIso, useAdminForm, type FieldErrors } from "./admin-ui";
 
@@ -57,7 +58,7 @@ function StatusChoice({ value, onChange }: { value: string; onChange: (value: "P
 }
 
 interface TimeFieldsProps {
-  form: { values: { timeIn: string; timeOut: string }; fields: FieldErrors; change: (key: "timeIn" | "timeOut") => (event: ChangeEvent<HTMLInputElement>) => void };
+  form: { values: { timeIn: string; timeOut: string }; fields: FieldErrors; set: (key: "timeIn" | "timeOut") => (value: string) => void };
 }
 
 function TimeFields({ form }: TimeFieldsProps) {
@@ -65,12 +66,12 @@ function TimeFields({ form }: TimeFieldsProps) {
     <>
       <label>
         Entry time *
-        <Input type="time" name="timeIn" value={form.values.timeIn} onChange={form.change("timeIn")} />
+        <DateTimeField type="time" name="timeIn" value={form.values.timeIn} onValueChange={form.set("timeIn")} />
         <FieldMessage name="timeIn" fields={form.fields} />
       </label>
       <label>
         Exit time *
-        <Input type="time" name="timeOut" value={form.values.timeOut} onChange={form.change("timeOut")} />
+        <DateTimeField type="time" name="timeOut" value={form.values.timeOut} onValueChange={form.set("timeOut")} />
         <FieldMessage name="timeOut" fields={form.fields} />
       </label>
     </>
@@ -161,7 +162,7 @@ export function BulkMarkModal({ batch, date, registrationIds, everyone, alreadyM
         <StatusChoice value={form.values.status} onChange={form.set("status")} />
         <label className="admin-span-2">
           Date *
-          <Input type="date" max={todayIso()} value={form.values.date} onChange={form.change("date")} />
+          <DateTimeField max={todayIso()} value={form.values.date} onValueChange={form.set("date")} clearable={false} />
           <FieldMessage name="date" fields={form.fields} />
         </label>
         {present && <TimeFields form={form} />}
@@ -254,7 +255,7 @@ export function MarkStudentModal({ target, batch, onClose, onSaved }: { target: 
         {!target.date && (
           <label className="admin-span-2">
             Date *
-            <Input type="date" max={todayIso()} value={v.date} onChange={form.change("date")} />
+            <DateTimeField max={todayIso()} value={v.date} onValueChange={form.set("date")} clearable={false} />
             <FieldMessage name="date" fields={form.fields} />
           </label>
         )}
@@ -321,7 +322,7 @@ export function UploadListModal({ batch, date, onClose, onSaved }: { batch: Inte
     <FormModal title="Upload class list" description={`Google Meet or Zoom attendance of ${batch.batchName}`} onClose={onClose} onSubmit={submit} busy={form.busy} formError={form.formError} submitLabel="Upload list">
       <label>
         Class date *
-        <Input type="date" max={todayIso()} value={form.values.date} onChange={form.change("date")} />
+        <DateTimeField max={todayIso()} value={form.values.date} onValueChange={form.set("date")} clearable={false} />
         <FieldMessage name="date" fields={form.fields} />
       </label>
       <label>

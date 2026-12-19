@@ -1,10 +1,11 @@
 /* The printed attendance sheet, copied from the Ficus Global original. Each page is a fixed A4 canvas (794x1123px),
    always light because it is a printed document. The doubled class keeps its fonts above ".admin-scope *". */
 
-/* Bundled (not loaded from Google), so the signature looks the same on every device and in the PDF */
+/* Mrs Saint Delafield, a font made from a real signature; drawn by lib/signature.ts.
+   Bundled (not loaded from Google), so the signature looks the same on every device and in the PDF */
 @font-face {
   font-family: "Ficus Signature";
-  src: url("../assets/fonts/sacramento-latin.woff2") format("woff2");
+  src: url("../assets/fonts/mrs-saint-delafield-latin.woff2") format("woff2");
   font-display: block;
 }
 
@@ -249,11 +250,19 @@
   font-weight: 700;
 }
 
-.att-sheet.att-sheet .att-table .att-sign,
-.att-sheet.att-sheet .att-seal-sign {
-  font-family: "Ficus Signature", "Segoe Script", "Snell Roundhand", cursive;
-  font-weight: 400;
-  color: #1c2f86;
+.att-sheet.att-sheet .att-table .att-sign {
+  padding: 0;
+}
+
+.att-sign img {
+  display: block;
+  max-width: none;
+  margin: 0 auto;
+}
+
+/* Like a pen, it may touch the lines of its row; the row keeps its height */
+.att-sign img {
+  margin-block: -4px;
 }
 
 .att-page-number {
@@ -277,7 +286,7 @@
   width: 100%;
 }
 
-.att-seal > img {
+.att-seal > .att-seal-stamp {
   top: 0;
   left: 72px;
   width: 96px;
@@ -285,10 +294,12 @@
   opacity: 0.85;
 }
 
-.att-seal-sign {
-  top: 20px;
-  line-height: 44px;
-  white-space: nowrap;
+/* The same signature as on the acceptance letter, across the middle of the stamp */
+.att-seal > .att-seal-sign {
+  top: 22px;
+  left: 10px;
+  width: 220px;
+  height: auto;
 }
 
 .att-seal-title {

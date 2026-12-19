@@ -193,7 +193,7 @@ export function CafeRegisterForm({ onRegistered, onLogin }: CafeRegisterFormProp
               ) : codeEmail ? (
                 <>
                   <p className="cafe-verify-line">
-                    <span>
+                    <span className="action-note">
                       Enter the 6-digit code sent to <b>{codeEmail}</b>
                     </span>
                     <button type="button" onClick={verifyAgain}>
@@ -220,7 +220,7 @@ export function CafeRegisterForm({ onRegistered, onLogin }: CafeRegisterFormProp
                 </>
               ) : (
                 <p className="cafe-verify-line">
-                  <span>
+                  <span className="action-note">
                     <CircleAlert size={15} /> Verify your email to create the account.
                   </span>
                   <Button type="button" className="cafe-verify-send" onClick={sendCode}>

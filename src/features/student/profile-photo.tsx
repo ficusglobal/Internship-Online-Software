@@ -70,7 +70,7 @@ export function ProfilePhoto({ registrationId, name, size = 120 }: ProfilePhotoP
         <>
           <button
             type="button"
-            className="profile-photo-button"
+            className={`profile-photo-button ${status && !status.hasPhoto && !locked ? "is-todo" : ""}`}
             disabled={busy || locked}
             aria-label={locked ? "The photo can no longer be changed" : status?.hasPhoto ? "Change profile picture (choose a file)" : "Choose a profile picture"}
             title={locked ? "Your acceptance letter is issued, so the photo can only be changed by an admin." : status?.hasPhoto ? "Change profile picture (choose a file)" : "Choose a profile picture"}

@@ -1,0 +1,217 @@
+/* Notes that tell the user what to do, or what happens as a result, are red everywhere on the student and cafe screens.
+   Add the class `action-note` to the text. Success messages stay green. */
+:root {
+  --note: #be123c;
+}
+
+[data-theme="dark"] {
+  --note: #fda4af;
+}
+
+/* Repeated on purpose: it must win over the colour of the place the note stands in */
+.action-note.action-note.action-note,
+.action-note.action-note.action-note :is(small, strong, b, p, li) {
+  color: var(--note);
+}
+
+/* The email notice: a calm card; only the headings and icons are red, so the important words stand out */
+.email-notice {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 14px;
+  margin-bottom: 6px;
+  padding: 18px 20px;
+  border: 1px solid color-mix(in srgb, var(--note) 20%, var(--border));
+  border-radius: 18px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--note) 7%, var(--surface)), var(--surface) 55%);
+  box-shadow: 0 14px 32px -26px rgba(30, 20, 80, 0.5);
+  color: var(--text);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.email-notice-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.email-notice-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #e11d48, #be123c);
+  color: #fff;
+  box-shadow: 0 10px 18px -10px rgba(190, 18, 60, 0.8);
+}
+
+.email-notice .email-notice-head strong {
+  display: block;
+  color: var(--note);
+  font-size: 1.02rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.email-notice p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.email-notice ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 14px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.email-notice li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.email-notice li svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--note);
+}
+
+.email-notice li b {
+  display: block;
+  color: var(--note);
+  font-weight: 700;
+}
+
+.email-notice li span {
+  color: var(--muted);
+}
+
+.email-notice .email-notice-hindi {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* In the registration form */
+.email-notice.is-compact {
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.email-notice.is-compact .email-notice-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.email-notice.is-compact .email-notice-head strong {
+  font-size: 0.94rem;
+}
+
+.email-notice.is-compact p {
+  font-size: 0.8rem;
+}
+
+.email-notice.is-compact ul {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.email-notice.is-compact li b {
+  display: inline;
+}
+
+.email-notice.is-compact .email-notice-hindi {
+  padding-top: 8px;
+}
+
+/* Student home: what the student still has to do (upload, pay) is red; what only waits for the admin stays amber */
+.student-journey li.is-todo.is-todo .student-journey-dot {
+  border-color: var(--note);
+  background: var(--surface);
+  color: var(--note);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--note) 16%, transparent);
+}
+
+.student-journey li.is-todo.is-todo .student-journey-label,
+.student-journey li.is-todo.is-todo .student-journey-label small {
+  color: var(--note);
+}
+
+.student-home-card.is-todo.is-todo {
+  border-color: color-mix(in srgb, var(--note) 28%, var(--border));
+}
+
+.student-home-card.is-todo .student-home-open {
+  align-self: flex-start;
+  width: fit-content;
+  padding: 8px 14px;
+  border-radius: 10px;
+}
+
+/* Buttons for the next thing a student must do (register, verify, continue, upload, pay) are red. Back, Download, Logout keep theirs */
+.action-button.action-button.action-button.action-button {
+  border-color: transparent;
+  background: linear-gradient(135deg, #e11d48, #be123c) #be123c;
+  color: #fff;
+  box-shadow: 0 10px 20px -12px rgba(190, 18, 60, 0.85);
+}
+
+.action-button.action-button.action-button.action-button:hover:not(:disabled) {
+  background: linear-gradient(135deg, #be123c, #9f1239) #9f1239;
+  filter: none;
+}
+
+.action-button.action-button.action-button.action-button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--note) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.action-button.action-button.action-button.action-button:disabled {
+  border: 1px solid var(--border);
+  background: var(--soft);
+  color: var(--muted);
+  box-shadow: none;
+  opacity: 1;
+}
+
+.is-todo.is-todo input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  border: 1px solid color-mix(in srgb, var(--note) 35%, var(--border));
+  border-radius: 10px;
+  padding: 9px 14px;
+  background: color-mix(in srgb, var(--note) 8%, var(--surface));
+  color: var(--note);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.is-todo.is-todo input[type="file"]::file-selector-button:hover {
+  background: color-mix(in srgb, var(--note) 15%, var(--surface));
+}
+
+.home-notice {
+  padding-top: 32px;
+}
+
+.profile-photo-button.is-todo.is-todo {
+  background: #be123c;
+  color: #fff;
+}
+
+/* The status line on the student home, while something is still to be done */
+.student-home-status.action-note {
+  border-color: color-mix(in srgb, var(--note) 20%, var(--border));
+  background: color-mix(in srgb, var(--note) 5%, var(--surface));
+}

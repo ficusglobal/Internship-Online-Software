@@ -24,6 +24,7 @@ import { ConsentUpload } from "../consent/consent-upload";
 import { photoApi } from "../../lib/auth-api";
 import { PhotoUpload } from "../photo/photo-upload";
 import { EmailOtp } from "./email-otp";
+import { EmailNotice } from "./email-notice";
 import { clearDraft, loadDraft, saveDraft, type RegistrationDraft } from "./registration-draft";
 import { RegistrationStepper, type StepInfo } from "./registration-stepper";
 import { useMobileAvailability, MOBILE_PATTERN } from "./use-mobile-availability";
@@ -202,7 +203,7 @@ type Draft = RegistrationDraft<RegistrationValues, RegistrationSession, EmailPro
 
 export function StudentRegistrationForm(props: StudentRegistrationFormProps) {
   const scope = props.mode ?? "self";
-  // Bumped by "Start over": the whole form (and its saved draft) begins again
+  // Bumped by "New registration": the whole form (and its saved draft) begins again
   const [instance, setInstance] = useState(0);
   // Read once per instance: what a reload brought back
   const draft = useMemo(() => (instance >= 0 ? loadDraft<Draft>(scope) : null), [scope, instance]);
@@ -515,14 +516,13 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                     courseName: selectedCourse?.name,
                     batchName: selectedBatch?.batchName,
                     mobileNo: values.mobileNo,
-                    email,
                 });
                 paid = await checkoutRegistration({
                   registrationId,
                   authToken: response.token,
                   title: info.title,
                   description: info.description,
-                  customer: { name: values.fullName.trim(), email, contact: values.mobileNo },
+                  customer: { name: values.fullName.trim(), contact: values.mobileNo },
                   notes: { ...info.notes, registeredVia: mode === "cyber-cafe" ? "CYBER_CAFE" : "SELF" },
                 });
                 setPayment(paid);
@@ -621,16 +621,20 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
 
         const restart = async () => {
           const ok = await confirmAction({
-            title: "Start over?",
-            message: "Everything you entered so far will be cleared. / अब तक भरी गई सारी जानकारी हट जाएगी।",
-            confirmLabel: "Start over",
-            danger: true,
+            title: "Start a new registration?",
+            message: <span className="action-note">{session
+              ? `The account for ${values.fullName.trim() || email} is already created and stays saved. To finish it later, sign in as that student with the email and password. The form will open empty for a new student. / यह खाता सहेजा रहेगा, बाद में साइन इन करके पूरा करें।`
+              : "Everything entered so far will be cleared and the form starts from the first step. / अब तक भरी गई सारी जानकारी हट जाएगी।"}</span>,
+            confirmLabel: "Start new",
+            danger: !session,
           });
           if (!ok) return;
           clearDraft(scope);
           onRestart();
         };
 
+        // Not while a payment waits for its confirmation: only this form holds the payment's details
+        const canRestart = (hasProgress || locked) && !payment;
         const backDisabled = busy || step === VERIFY || step === PAY;
         const nextLabel = step === REVIEW ? "Create account" : step === PAY ? (payment || freeBatch ? "Complete registration" : selectedBatch ? `Pay ${formatFee(fee)}` : "Pay now") : "Save & continue";
         const nextDisabled = busy || (step === PAY && (!session?.registrationId || !consentReady(consent))) || options.loading || (step <= ACADEMIC && Boolean(options.error));
@@ -671,6 +675,8 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                 )}
               </small>
             </div>
+
+            <EmailNotice compact forStudent={mode === "cyber-cafe"} />
 
             <div className="reg-field">
               <label htmlFor="reg-email">Email / ईमेल</label>
@@ -740,7 +746,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                   <Pencil size={13} /> Use a different email
                 </button>
               ) : (
-                <button type="button" className="button reg-send" disabled={!EMAIL_PATTERN.test(email) || emailChecking} onClick={() => void startEmailVerification()}>
+                <button type="button" className="button reg-send action-button" disabled={!EMAIL_PATTERN.test(email) || emailChecking} onClick={() => void startEmailVerification()}>
                   {emailChecking ? <LoaderCircle className="spin" size={15} /> : <Send size={15} />} Send verification code
                 </button>
               )}
@@ -748,11 +754,12 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
 
             {codeEmail && !proofValid && (
               <div className="reg-otp">
-                <p className="reg-otp-title">
+                <p className="reg-otp-title action-note">
                   Enter the 6-digit code sent to <b>{codeEmail}</b>
                   <small lang="hi">{codeEmail} पर भेजा गया 6 अंकों का कोड दर्ज करें</small>
                 </p>
                 <EmailOtp<EmailVerificationResult>
+                  studentAction
                   // A new key per address, so changing the email sends a fresh code
                   key={codeEmail}
                   email={codeEmail}
@@ -1099,6 +1106,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
               {summary("Registration no.", values.registrationNumber, ACADEMIC)}
               {summary("Roll no.", values.collegeRollNumber, ACADEMIC)}
             </dl>
+            <EmailNotice compact forStudent={mode === "cyber-cafe"} />
             {section(
               <ShieldCheck size={16} />,
               "Create your password / पासवर्ड बनाएँ",
@@ -1138,7 +1146,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
               <Camera size={16} />,
               "1 · Upload Profile Image / प्रोफ़ाइल फोटो अपलोड करें",
               <>
-                <p className="reg-lead">
+                <p className="reg-lead action-note">
                   Add a passport-size photo. It is printed on the acceptance letter and shown to the college when the QR code is scanned.
                   <small lang="hi">पासपोर्ट साइज़ फोटो जोड़ें। यह स्वीकृति पत्र पर छपेगी और QR स्कैन करने पर कॉलेज को दिखेगी।</small>
                 </p>
@@ -1155,7 +1163,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
               <FileCheck2 size={16} />,
               "2 · Consent letter / सहमति पत्र",
               <>
-                <p className="reg-lead">
+                <p className="reg-lead action-note">
                   Upload the consent letter signed by your college. Payment opens once it is uploaded.
                   <small lang="hi">कॉलेज द्वारा हस्ताक्षरित सहमति पत्र अपलोड करें। अपलोड के बाद भुगतान खुलेगा।</small>
                 </p>
@@ -1192,7 +1200,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                   paymentId={payment?.paymentId}
                 />
                 {!consentReady(consent) && !payment && (
-                  <p className="reg-hint reg-hint-flat" role="status">
+                  <p className="reg-hint reg-hint-flat action-note" role="status">
                     Upload your consent letter above to unlock payment. / भुगतान के लिए पहले सहमति पत्र अपलोड करें।
                   </p>
                 )}
@@ -1225,7 +1233,14 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                 <h2>{mode === "cyber-cafe" ? "Register a student" : "Student registration"}</h2>
                 <p>{mode === "cyber-cafe" ? "Fill in the student's details and complete the payment." : "Register for your internship in a few quick steps."}</p>
               </div>
-              {headerAction}
+              <div className="reg-head-actions">
+                {canRestart && (
+                  <button type="button" className="reg-restart" onClick={() => void restart()} disabled={busy} aria-label="New registration: start from the beginning">
+                    <RotateCcw size={15} /> New<span className="reg-restart-long"> registration</span>
+                  </button>
+                )}
+                {headerAction}
+              </div>
             </header>
 
             <RegistrationStepper steps={STEPS} current={step} reached={reached} locked={locked} onSelect={goTo} />
@@ -1247,7 +1262,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
               )}
               <div className="reg-step-head">
                 <h3 className="reg-step-title">{STEPS[step].title}</h3>
-                <p>{STEP_HINTS[step]}</p>
+                <p className="action-note">{STEP_HINTS[step]}</p>
               </div>
               <div className="reg-step-panel" key={step}>
                 {bodies[step]}
@@ -1259,11 +1274,6 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                 {hasProgress && !completed.current ? (
                   <>
                     <CheckCircle2 size={14} /> <span>Progress saved</span>
-                    {!locked && (
-                      <button type="button" className="reg-link" onClick={() => void restart()} disabled={busy}>
-                        <RotateCcw size={12} /> Start over
-                      </button>
-                    )}
                   </>
                 ) : null}
               </span>
@@ -1273,7 +1283,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                   <ArrowLeft size={16} /> Back
                 </button>
               )}
-              <button type="submit" className="button reg-next" disabled={nextDisabled}>
+              <button type="submit" className="button reg-next action-button" disabled={nextDisabled}>
                 {busy ? <LoaderCircle className="spin" size={16} /> : null}
                 {nextLabel}
                 {!busy && <ArrowRight size={16} />}

@@ -7,6 +7,7 @@ import { useUrlPaging, useUrlSearch, useUrlState } from "../../lib/use-url-state
 import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { ErrorState } from "../../shared/components/error-state";
 import { Pagination } from "../../shared/components/pagination";
+import { DateTimeField } from "../../shared/components/date-time-field";
 import { describeError, EmptyState, FormAlert, optionalNumber, optionsOf, Panel, SearchInput } from "./admin-ui";
 import { COURSE_LABEL } from "../../constants/labels";
 import { StudentTable, StudentTableSkeleton } from "./student-table";
@@ -76,14 +77,12 @@ function DateFilter({ value, onChange }: { value: string; onChange: (value: stri
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   return (
-    <input
-      type="date"
+    <DateTimeField
       max="9999-12-31"
       value={text}
-      onChange={(event) => {
-        const next = event.target.value;
+      onValueChange={(next, incomplete) => {
         setText(next);
-        const complete = next ? next >= "1900" : !event.target.validity.badInput;
+        const complete = next ? next >= "1900" : !incomplete;
         if (complete && next !== value) onChange(next);
       }}
     />

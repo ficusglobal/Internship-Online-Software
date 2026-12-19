@@ -33,7 +33,7 @@ interface NavLink {
 
 const LINKS: NavLink[] = [
   { key: "home", page: "home", label: "Home", icon: Home },
-  { key: "features", label: "Features", section: "features", icon: Sparkles },
+  { key: "features", label: "We Provide", section: "features", icon: Sparkles },
   { key: "faq", label: "FAQ", section: "faq", icon: CircleHelp },
   { key: "contact", label: "Contact", section: "contact", icon: Mail },
 ];
@@ -176,7 +176,7 @@ export function SiteNav({ role, page, action = null, theme, setTheme }: SiteNavP
             </button>
             <button
               type="button"
-              className={`site-button site-register ${action === "register" ? "is-active" : ""}`}
+              className={`site-button site-register action-button ${action === "register" ? "is-active" : ""}`}
               onClick={() => navigate(paths.register)}
               onPointerEnter={() => preload("registration")}
               onFocus={() => preload("registration")}

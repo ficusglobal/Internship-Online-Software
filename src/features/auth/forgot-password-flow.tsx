@@ -162,7 +162,7 @@ export function ForgotPasswordFlow({
 
       {stage === "reset" && (
         <form className="auth-form" onSubmit={onResetSubmit} noValidate>
-          <p className="registration-step-copy">
+          <p className="registration-step-copy action-note">
             Enter the 6-digit code sent to {address} (valid for 10 minutes), then
             choose a new password. / {address} पर भेजा गया 6 अंकों का कोड दर्ज करें
             और नया पासवर्ड चुनें।

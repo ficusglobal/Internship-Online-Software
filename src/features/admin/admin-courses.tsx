@@ -7,6 +7,7 @@ import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { ErrorState } from "../../shared/components/error-state";
 import { Pagination } from "../../shared/components/pagination";
 import { TableSkeleton } from "../../shared/components/skeleton";
+import { DateTimeField } from "../../shared/components/date-time-field";
 import { Input } from "../../shared/components/ui";
 import { toast } from "../../shared/components/toast";
 import { CalendarPlus, History, Info } from "lucide-react";
@@ -436,7 +437,7 @@ function BatchModal({ batch, courses, batches, defaultCourseId, onClose, onSaved
     supervisorName: batch?.supervisorName ?? "",
   };
   const form = useAdminForm({ ...saved, courseId: saved.courseId || defaultCourseId });
-  const labels = { courseId: COURSE_LABEL, batchName: "Batch name", startDate: "Start date", endDate: "End date", fee: "Fee" };
+  const labels = { courseId: COURSE_LABEL, batchName: "Batch name", startDate: "Start date", endDate: "End date", fee: "Fee", supervisorName: "Supervisor name" };
   // A batch that already started, entered after the fact. The API refuses a past start date when a batch is
   // created but accepts it in an update, so such a batch is saved in two steps (see createBackdated).
   const [backdated, setBackdated] = useState(false);
@@ -446,15 +447,6 @@ function BatchModal({ batch, courses, batches, defaultCourseId, onClose, onSaved
     setBackdated(value);
     form.set("startDate")(form.values.startDate);
   };
-  // True while the closing date is being typed (not picked from the calendar)
-  const typingClose = useRef(false);
-
-  // The browser's calendar fills in the current time; a closing date picked there closes at the end of that day
-  const changeClose = (value: string) => {
-    const picked = !form.values.registrationEndDate && value && !typingClose.current;
-    form.set("registrationEndDate")(picked ? `${value.slice(0, 10)}T23:59` : value);
-  };
-
   const clearDates = () => {
     form.set("registrationStartDate")("");
     form.set("registrationEndDate")("");
@@ -463,8 +455,8 @@ function BatchModal({ batch, courses, batches, defaultCourseId, onClose, onSaved
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const v = form.values;
-    // Dates are required for a new batch; older batches may have none, and an update leaves empty dates unchanged
-    const errors = requiredErrors(v, editing ? ["courseId", "batchName", "fee"] : ["courseId", "batchName", "startDate", "endDate", "fee"], labels);
+    // Dates and the supervisor are required for a new batch; older batches may have none, and an update leaves empty dates unchanged
+    const errors = requiredErrors(v, editing ? ["courseId", "batchName", "fee"] : ["courseId", "batchName", "startDate", "endDate", "fee", "supervisorName"], labels);
     // A name is unique within its course (letter case and extra spaces do not count); the API answers 409 as well
     const renamed = !editing || v.batchName.trim() !== saved.batchName || v.courseId !== saved.courseId;
     if (renamed && v.batchName.trim() && batches.some((item) => item.id !== batch?.id && String(item.course?.id) === v.courseId && sameName(item.batchName, v.batchName))) {
@@ -593,12 +585,12 @@ function BatchModal({ batch, courses, batches, defaultCourseId, onClose, onSaved
         )}
         <label>
           Start date{!editing && " *"}
-          <Input type="date" min={editing || backdated ? undefined : today} max={!editing && backdated ? previousDay(today) : undefined} value={form.values.startDate} onChange={form.change("startDate")} />
+          <DateTimeField min={editing || backdated ? undefined : today} max={!editing && backdated ? previousDay(today) : undefined} value={form.values.startDate} onValueChange={form.set("startDate")} />
           <FieldMessage name="startDate" fields={form.fields} />
         </label>
         <label>
           End date{!editing && " *"}
-          <Input type="date" min={form.values.startDate || undefined} value={form.values.endDate} onChange={form.change("endDate")} />
+          <DateTimeField min={form.values.startDate || undefined} value={form.values.endDate} onValueChange={form.set("endDate")} />
           <FieldMessage name="endDate" fields={form.fields} />
         </label>
         <label>
@@ -620,21 +612,21 @@ function BatchModal({ batch, courses, batches, defaultCourseId, onClose, onSaved
         </div>
         <label>
           Registration opens
-          <Input type="datetime-local" name="registrationStartDate" max="9999-12-31T23:59" value={form.values.registrationStartDate} onChange={form.change("registrationStartDate")} />
+          <DateTimeField type="datetime-local" name="registrationStartDate" max="9999-12-31T23:59" value={form.values.registrationStartDate} onValueChange={form.set("registrationStartDate")} />
           <small className="admin-subtext">India time. Empty = open immediately.</small>
           <FieldMessage name="registrationStartDate" fields={form.fields} />
         </label>
         <label>
           Registration closes
-          <Input
+          {/* A closing day picked in the calendar closes at the end of that day */}
+          <DateTimeField
             type="datetime-local"
             name="registrationEndDate"
             min={form.values.registrationStartDate || undefined}
             max="9999-12-31T23:59"
             value={form.values.registrationEndDate}
-            onKeyDown={() => (typingClose.current = true)}
-            onPointerDown={() => (typingClose.current = false)}
-            onChange={(event) => changeClose(event.target.value)}
+            defaultTime="23:59"
+            onValueChange={form.set("registrationEndDate")}
           />
           <small className="admin-subtext">India time. Empty = open until you close the batch.</small>
           <FieldMessage name="registrationEndDate" fields={form.fields} />
@@ -648,18 +640,18 @@ function BatchModal({ batch, courses, batches, defaultCourseId, onClose, onSaved
         )}
         <label>
           Class start time
-          <Input type="time" name="classStartTime" value={form.values.classStartTime} onChange={form.change("classStartTime")} />
+          <DateTimeField type="time" name="classStartTime" value={form.values.classStartTime} onValueChange={form.set("classStartTime")} />
           <small className="admin-subtext">India time. The default entry time in the attendance.</small>
           <FieldMessage name="classStartTime" fields={form.fields} />
         </label>
         <label>
           Class end time
-          <Input type="time" name="classEndTime" value={form.values.classEndTime} onChange={form.change("classEndTime")} />
+          <DateTimeField type="time" name="classEndTime" value={form.values.classEndTime} onValueChange={form.set("classEndTime")} />
           <small className="admin-subtext">India time. The default exit time in the attendance.</small>
           <FieldMessage name="classEndTime" fields={form.fields} />
         </label>
         <label className="admin-span-2">
-          Supervisor name
+          Supervisor name{editing ? "" : " *"}
           <Input maxLength={150} value={form.values.supervisorName} onChange={form.change("supervisorName")} placeholder="e.g. Dr. R. K. Sharma" />
           <small className="admin-subtext">Printed as the signature on the attendance sheet.</small>
           <FieldMessage name="supervisorName" fields={form.fields} />

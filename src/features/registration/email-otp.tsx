@@ -25,6 +25,8 @@ interface EmailOtpProps<Result> {
   api?: EmailOtpApi<Result>;
   // Called when sending a code is refused, so the owner can react (e.g. "this email is already registered")
   onSendFailed?: (error: unknown) => void;
+  // A student screen: the verify button is red, like every next action of a student
+  studentAction?: boolean;
 }
 
 // 6-digit email code. By default it verifies an existing account's email; the registration form passes
@@ -37,6 +39,7 @@ export function EmailOtp<Result = MessageResult>({
   autoSend = false,
   api = emailVerificationApi as unknown as EmailOtpApi<Result>,
   onSendFailed,
+  studentAction = false,
 }: EmailOtpProps<Result>) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<"" | "sending" | "verifying">("");
@@ -119,7 +122,7 @@ export function EmailOtp<Result = MessageResult>({
               if (code.length === 6 && busy === "") void verify();
             }}
           />
-          <Button type="button" disabled={busy !== "" || code.length !== 6} onClick={() => void verify()}>
+          <Button type="button" className={studentAction ? "action-button" : undefined} disabled={busy !== "" || code.length !== 6} onClick={() => void verify()}>
             {busy === "verifying" && <LoaderCircle className="spin" size={16} />}
             Verify OTP / OTP सत्यापित करें
           </Button>

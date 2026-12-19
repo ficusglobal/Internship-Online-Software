@@ -58,12 +58,12 @@ export function WhatsappGroupCard({ registrationId, authToken }: WhatsappGroupCa
               <MessageCircle size={16} /> Join group / ग्रुप से जुड़ें
             </a>
           ) : (
-            <small>The group link is not valid. Please contact support.</small>
+            <small className="action-note">The group link is not valid. Please contact support.</small>
           )}
         </>
       ) : message ? (
         <>
-          <small>{message}</small>
+          <small className="action-note">{message}</small>
           {retryable && (
             <button type="button" className="button button-outline" onClick={() => setReloadKey((key) => key + 1)}>
               <RefreshCw size={14} /> Try again

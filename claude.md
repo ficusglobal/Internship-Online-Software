@@ -25,7 +25,7 @@ cyber-cafe assisted registration, acceptance letters with QR verification, and a
 - `src/features/registration/student-registration-form.tsx` — 5-step student registration
   (verify mobile + email → details (personal + college/course) → academic → review (creates the account) → consent letter + pay).
   Progress is saved in `sessionStorage` (`registration-draft.ts`; never passwords or the terms checkbox), restored after a reload
-  (dependent lists reloaded, created account resumed at the last step) and cleared on completion or "Start over".
+  (dependent lists reloaded, created account resumed at the last step) and cleared on completion or by "New registration" (header button on every step, asks first; hidden while a payment waits for its confirmation).
   Dropdowns in the form use `DropdownSelector floating` (fixed layer, opens upward when short of room) so the card's scrolling body/footer never hide them.
   `mode="self" | "cyber-cafe"`. Calls `onComplete(response, message, snapshot)`. `email-otp.tsx` (same folder) is the code box;
   it takes an `api` prop (`registrationEmailApi` before registration, default `emailVerificationApi` for an existing account).
@@ -39,7 +39,7 @@ cyber-cafe assisted registration, acceptance letters with QR verification, and a
   Bearer token is **opt-in** per call (`request(path, init, auth)`): login, registration, OTP and `/public/master/*` send none;
   `/student/**`, `/payment/**`, `/acceptance-letters/**` and `/admin/**` send it (`auth: true` = stored token, string = explicit token).
   A `FormData` body is sent as multipart; `requestBlob` downloads files (consent letter). Also `consentApi`, `whatsappGroupApi`.
-- `src/lib/payment.ts` — Razorpay Checkout loader + `collectPayment()`.
+- `src/lib/payment.ts` — Razorpay Checkout loader + `collectPayment()`. The student's email is not sent to Razorpay (prefill, description or notes).
 - `src/lib/acceptance-letter.ts` — letter number/date formatting, verification URL, PDF export.
 - `src/features/student/student-home.tsx` — student home (status, "My details" from `/student/me`, option cards).
   `whatsapp-group-card.tsx` (same folder) shows the group link on the letter page once paid.
@@ -195,7 +195,7 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
 - Logo: `shared/components/brand-logo.tsx` (globe + wordmark like the letter) is used in the site header, admin/cafe shell, student home, letter page and verify page. Student home (`features/student/student-home.tsx`) has a hero with the profile picture (`profile-photo.tsx`, same photo as the letter), progress steps and quick-action cards.
 - Registration card (`styles/registration-polish.css`): two-pane on ≥1100px (gradient step rail on the left, form on the right), roomier fields; below that the old horizontal stepper.
 - Home page (`features/home/home-page.tsx`, `home-data.ts`, `home-content.ts`, `styles/home-page.css`): banner (auto-sliding Student / Cyber cafe carousel, no tabs; Pexels photos from India `src/assets/banner-*.webp`), course cards (public `/public/master/courses` + `/batches` for the fee), features, cyber cafe partner banner, FAQ (student / cafe; answers describe real features — keep them in sync). Sign-in screens were simplified again (no floating letter, calmer gradient).
-- Header: Home / Features / FAQ / Contact scroll to #sections on the home page and the lit tab follows the scroll (scroll-spy in `site-nav.tsx`, listeners removed on unmount). `shared/components/whatsapp-fab.tsx`: floating 'Need support' WhatsApp button (wa.me/917654441009) on public pages, bounces every 7s, timers cleared on unmount.
+- Header: Home / We Provide (section id `features`) / FAQ / Contact scroll to #sections on the home page and the lit tab follows the scroll (scroll-spy in `site-nav.tsx`, listeners removed on unmount). `shared/components/whatsapp-fab.tsx`: floating 'Need support' WhatsApp button (wa.me/917654441009) on public pages, bounces every 7s, timers cleared on unmount.
 - After payment: `/student/payment-success` (`features/payment/payment-success.tsx`, also used by the cyber cafe workspace) with the button "Generate / View acceptance letter" (POST /acceptance-letters/registrations/{id}, retried once on 409/5xx), then the letter page. The letter QR encodes the backend's `verificationUrl` (rebuilt from `verificationCode` if it lacks the code) (the code itself is not printed on the letter).
 - QR address (`verificationUrl()` in `lib/acceptance-letter.ts`): the backend's `verificationUrl` is drawn as given; it is rebuilt from the code on this site only when missing, without the code, or on a placeholder/local host (yourdomain.com, example.*, localhost). The verify page also accepts `/verify-letter` (type or paste a code or whole address, `cleanCode()`).
 - API guide 1 Dec 2026: student list size is 1–500 (one request); dropdown/master lists arrive A–Z from the backend (Others last) and are shown as received (no frontend sorting; sessions are reversed to show the newest first); admin café list is A–Z by shop name. Student lists are paged by the server: each request sends `page` and `size` (no sort parameter exists, so newest first). Consent file limit is 1 MB. A 401 on a call that sends the stored token (or a 403, the live server's answer to a dead token, once the role's own endpoint refuses it too: `checkSession` in `lib/auth-api.ts`) fires `SESSION_EXPIRED_EVENT` → App signs out and opens that role's login. `acceptanceLetterApi.generate` retries once on 409/5xx.
@@ -237,11 +237,21 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
   Home footer: Head office (Central Ashoka, Argora, Ranchi) and Branch office (Rosera, Samastipur); "Ficus Global" in the copyright is amber.
   The letter footer keeps its own address.
 - **Attendance (18 Dec 2026)**, from "Attendance API reference": `lib/attendance-api.ts` (endpoints), `lib/attendance.ts` (formatting, 15 rows per page).
-  - Batch form: class start/end time (both or neither; removed with `clearClassTime`) and supervisor name (`""` removes it).
+  - Batch form: class start/end time (both or neither; removed with `clearClassTime`) and supervisor name (required for a new batch; `""` removes it in an edit).
   - Admin `/admin/attendance?course=&batch=&tab=&date=&student=`: `admin-attendance.tsx` (day sheet: mark all / selected / one, upload list),
     `admin-attendance-approvals.tsx` (Approve / Reject = `/approve` / `/unapprove`, a student's every day), `admin-attendance-forms.tsx` (modals).
     Approved students are locked. Approving opens the day after the batch end date.
   - Sheet: `features/attendance/attendance-sheet.tsx` (A4, PDF through `downloadLetterPdf`). The signature is `supervisorName` in the bundled
-    font "Ficus Signature" (`src/assets/fonts`, OFL). Father's name, session and mobile are not in the log: they come from `/student/me`
+    font "Ficus Signature" (Mrs Saint Delafield, `src/assets/fonts`, OFL), drawn as an image by `lib/signature.ts`: no title, initials + surname, slanted, blue ink, underlined. It is used in the attendance rows only; the foot of the sheet has `assets/signature.png` + `stamp.png` like the letter. Father's name, session and mobile are not in the log: they come from `/student/me`
     (student) or `/admin/students` (admin). The log API lists present days only, so absent days print ("A") only if the API sends them.
   - Student home card "Attendance sheet" opens once `GET /student/attendance/logs` says `canDownload`.
+- **Red notes (19 Dec 2026)**: on student and cafe screens every note that says what to do, or what follows from it, has the class `action-note`
+  (`styles/action-note.css`, colour `--note`, light and dark). Success stays green; admin notes keep their own colours.
+  Student home marks what the student must do (upload the consent letter or photo, pay) with `is-todo` in red; "Approval pending" stays amber. Buttons for a student's next action (register, verify,
+  continue, upload, pay) have the class `action-button` (red); Back, Download and Logout keep theirs. Unusable (disabled) ones are grey. `EmailNotice` (a card with red headings, `compact` in the form) is also on the public home page and student home (`registered`). `EmailNotice`
+  (`features/registration/email-notice.tsx`) explains on the Verify and Review steps that the email is used for attendance, classes and instructions.
+- **Certificate off (19 Dec 2026)**: `CERTIFICATE_ENABLED` in `student-home.tsx` is `false`, so the student's certificate card is disabled ("Coming soon"). Set it to `true` to open it again.
+- **Calendar (19 Dec 2026)**: every date / time box is `DateTimeField` (`shared/components/date-time-field.tsx`, arithmetic in `lib/calendar.ts`,
+  `styles/date-time-field.css`); never use `<input type="date|time|datetime-local">` directly. Same value formats, `min` / `max`, typing still works;
+  the panel is a layer on `document.body` (bottom sheet on phones). `onValueChange(value, incomplete)`, `clearable={false}` for a needed date,
+  `defaultTime` = the time a picked day gets in a date-and-time box.

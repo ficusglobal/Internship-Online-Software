@@ -3,7 +3,9 @@ import { LETTER_HEIGHT, LETTER_WIDTH } from "../../lib/acceptance-letter";
 import { formatHours, formatSheetDate, SHEET_ROWS_PER_PAGE, sheetPages } from "../../lib/attendance";
 import type { AttendanceLog } from "../../lib/attendance-api";
 import logoUrl from "../../assets/ficus_logo_small.png";
+import officeSignatureUrl from "../../assets/signature.png";
 import stampUrl from "../../assets/stamp.png";
+import { signatureImage, type SignatureImage } from "../../lib/signature";
 import "../../styles/attendance-sheet.css";
 
 // The log plus the student details it does not carry (from the student's own record)
@@ -39,29 +41,27 @@ const SHEET_ART = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://w
   <path d="M252 408L240 425L252 442H244L232 425L244 408ZM542 408L554 425L542 442H550L562 425L550 408Z" fill="#2b3478"/>
 </svg>`)}`;
 
-// The signature is the supervisor's name in a cursive font. Its width at 1px font size is measured once the font is
-// ready, so a long name is written just small enough to stay in its place.
-function useSignatureWidth(name: string): number {
-  // Until it is measured: an average letter of this font
-  const [width, setWidth] = useState(name.length * 0.5);
+// The supervisor's signature in the attendance rows, drawn from the name saved on the batch (lib/signature.ts).
+// The foot of the page has the office signature and stamp of the acceptance letter (assets)
+function useSignature(name: string): SignatureImage | null {
+  const [image, setImage] = useState<SignatureImage | null>(null);
   useEffect(() => {
     let active = true;
-    const measure = () => {
-      const context = document.createElement("canvas").getContext("2d");
-      if (!active || !context || !name) return;
-      context.font = '100px "Ficus Signature", "Segoe Script", "Snell Roundhand", cursive';
-      setWidth(context.measureText(name).width / 100);
-    };
-    const ready = document.fonts?.load('100px "Ficus Signature"', name) ?? Promise.resolve();
-    ready.then(measure, measure);
+    setImage(null);
+    void signatureImage(name).then((next) => active && setImage(next));
     return () => {
       active = false;
     };
   }, [name]);
-  return width;
+  return image;
 }
 
-const fitSize = (widthAt1px: number, room: number, largest: number) => (widthAt1px > 0 ? Math.min(largest, Math.floor((room / widthAt1px) * 10) / 10) : largest);
+// As large as its place allows, with the signature's own proportions
+function Signature({ image, name, width, height }: { image: SignatureImage | null; name: string; width: number; height: number }) {
+  if (!image) return null;
+  const shown = Math.min(width, height * image.ratio);
+  return <img src={image.url} alt={name} style={{ width: shown, height: shown / image.ratio }} />;
+}
 
 function Field({ label, value }: { label: string; value?: string }) {
   return (
@@ -97,7 +97,7 @@ export const AttendanceSheet = memo(
     }, [pages.length]);
 
     const supervisor = data.supervisorName?.trim() ?? "";
-    const signatureWidth = useSignatureWidth(supervisor);
+    const signature = useSignature(supervisor);
     const isAbsent = (status?: string) => status === "ABSENT";
     const presentDays = data.entries.filter((entry) => !isAbsent(entry.status)).length;
     const totalMinutes = data.entries.reduce((sum, entry) => sum + (isAbsent(entry.status) ? 0 : entry.totalMinutes ?? 0), 0);
@@ -164,8 +164,8 @@ export const AttendanceSheet = memo(
                         <td>{formatSheetDate(entry.date)}</td>
                         <td>{isAbsent(entry.status) ? "A" : "P"}</td>
                         <td>{isAbsent(entry.status) ? "—" : formatHours(entry.totalMinutes)}</td>
-                        <td className="att-sign" style={{ fontSize: fitSize(signatureWidth, 152, 25) }}>
-                          {supervisor}
+                        <td className="att-sign">
+                          <Signature image={signature} name={supervisor} width={142} height={34} />
                         </td>
                       </tr>
                     ))}
@@ -185,10 +185,8 @@ export const AttendanceSheet = memo(
                   Page {pageIndex + 1} of {pages.length}
                 </div>
                 <div className="att-seal">
-                  <img src={stampUrl} alt="" />
-                  <div className="att-seal-sign" style={{ fontSize: fitSize(signatureWidth, 220, 34) }}>
-                    {supervisor}
-                  </div>
+                  <img className="att-seal-stamp" src={stampUrl} alt="" />
+                  <img className="att-seal-sign" src={officeSignatureUrl} alt="" />
                   <div className="att-seal-title">INTERNSHIP SUPERVISOR OFFICER</div>
                   <div className="att-seal-org">Ficus Global</div>
                 </div>

@@ -6,12 +6,16 @@ import { ErrorState } from "../../shared/components/error-state";
 import { Skeleton, SkeletonRegion } from "../../shared/components/skeleton";
 import { Button } from "../../shared/components/ui";
 import { BrandLogo } from "../../shared/components/brand-logo";
+import { EmailNotice } from "../registration/email-notice";
 import { ProfilePhoto } from "./profile-photo";
 import { DetailPills } from "../../shared/components/detail-pills";
 import "../../styles/student-home.css";
 import "../../styles/consent.css";
 import { COURSE_LABEL_BILINGUAL } from "../../constants/labels";
 import { internshipIsOver } from "./student-certificate-rules";
+
+// Certificates are switched off for now: the card shows "Coming soon". Set to true to open them again
+const CERTIFICATE_ENABLED: boolean = false;
 
 const StudentCertificate = lazy(() => import("./student-certificate"));
 const StudentAttendance = lazy(() => import("./student-attendance"));
@@ -40,14 +44,16 @@ interface JourneyStep {
   // A word under the step, e.g. the consent letter's review result
   note?: string;
   tone?: string;
+  // The student has to do something here (shown in red), unlike a step that only waits for the admin
+  todo?: boolean;
 }
 
 // The consent letter's review. "PENDING" is also reported before anything was uploaded.
-function consentProgress(consent?: ConsentSummary | null): Pick<JourneyStep, "done" | "note" | "tone"> {
+function consentProgress(consent?: ConsentSummary | null): Pick<JourneyStep, "done" | "note" | "tone" | "todo"> {
   if (!consent) return { done: false };
-  if (!consent.consentUploaded) return { done: false, note: "Not uploaded", tone: "warn" };
+  if (!consent.consentUploaded) return { done: false, note: "Upload now", tone: "bad", todo: true };
   if (consent.consentStatus === "APPROVED") return { done: true, note: "Approved", tone: "ok" };
-  if (consent.consentStatus === "REJECTED") return { done: false, note: "Rejected", tone: "bad" };
+  if (consent.consentStatus === "REJECTED") return { done: false, note: "Rejected, upload again", tone: "bad", todo: true };
   return { done: false, note: "Approval pending", tone: "warn" };
 }
 
@@ -111,21 +117,36 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
     if (status.letter) return `Your acceptance letter is issued. Letter No. ${status.letter.letterNumber}.`;
     if (status.paid) return "Your acceptance letter is being prepared. If it does not appear soon, contact support.";
     if (status.student.registrationStatus === "CANCELLED") return "Your registration is cancelled. Please contact support.";
-    return "Your acceptance letter is not issued yet. Open it below to upload your consent letter and complete the payment.";
+    return consentTodo
+      ? "Your acceptance letter is not issued yet. Open it below to upload your consent letter and complete the payment."
+      : "Your acceptance letter is not issued yet. Open it below to complete the payment.";
   };
 
+  const student = status?.student;
+  const paid = Boolean(status?.paid);
+  const cancelled = student?.registrationStatus === "CANCELLED";
+  const consentStep = consentProgress(status?.consent);
+  const consentTodo = Boolean(consentStep.todo) && !cancelled;
+  const paymentTodo = Boolean(status) && !paid && !cancelled;
+  // What the student still has to do on the acceptance letter page
+  const letterTodo = consentTodo
+    ? `${status?.consent?.consentStatus === "REJECTED" ? "Upload a corrected consent letter" : "Upload your consent letter"}${paymentTodo ? " and complete the payment" : ""}`
+    : paymentTodo
+      ? "Complete the payment to get your letter"
+      : "";
+
   // The certificate lives here (not on the acceptance letter page) and opens once the internship is over
-  const certificateReady = Boolean(status?.letter) && internshipIsOver(status?.letter?.batchEndDate);
+  const certificateReady = CERTIFICATE_ENABLED && Boolean(status?.letter) && internshipIsOver(status?.letter?.batchEndDate);
   // Attendance sheets the admin has approved
   const readyLogs = Array.isArray(logs) ? logs.filter((log) => log.canDownload) : [];
-  const options: Array<{ title: string; icon: LucideIcon; action?: () => void; text: string; soon?: boolean; openLabel?: string }> = [
-    { title: "Acceptance letter", icon: FileText, action: onOpenLetter, text: "View and download your letter" },
+  const options: Array<{ title: string; icon: LucideIcon; action?: () => void; text: string; soon?: boolean; openLabel?: string; todo?: boolean }> = [
+    { title: "Acceptance letter", icon: FileText, action: onOpenLetter, text: letterTodo || "View and download your letter", openLabel: letterTodo ? "Complete now" : undefined, todo: Boolean(letterTodo) },
     {
       title: "Certificate",
       icon: Award,
       action: certificateReady ? () => setCertificateOpen(true) : undefined,
-      text: certificateReady ? "View and download your certificate" : "Available after your internship is over",
-      soon: false,
+      text: certificateReady ? "View and download your certificate" : CERTIFICATE_ENABLED ? "Available after your internship is over" : "Your completion certificate will open here",
+      soon: !CERTIFICATE_ENABLED,
     },
     {
       title: "Attendance sheet",
@@ -143,15 +164,11 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
     },
   ];
 
-  const student = status?.student;
-  const paid = Boolean(status?.paid);
-  const cancelled = student?.registrationStatus === "CANCELLED";
   // Where the student is: registered -> consent letter -> paid -> letter -> certificate
-  const consentStep = consentProgress(status?.consent);
   const journey: JourneyStep[] = [
     { label: "Registered", hindi: "पंजीकृत", done: Boolean(student) },
-    { label: "Consent letter", hindi: "सहमति पत्र", ...(status ? consentStep : { done: false }) },
-    { label: "Payment", hindi: "भुगतान", done: paid, note: paid ? "Paid" : undefined, tone: "ok" },
+    { label: "Consent letter", hindi: "सहमति पत्र", ...(status ? consentStep : { done: false }), todo: consentTodo },
+    { label: "Payment", hindi: "भुगतान", done: paid, note: paid ? "Paid" : paymentTodo ? "Pay now" : undefined, tone: paid ? "ok" : "bad", todo: paymentTodo },
     { label: "Acceptance letter", hindi: "स्वीकृति पत्र", done: Boolean(status?.letter) },
     { label: "Certificate", hindi: "प्रमाणपत्र", done: certificateReady },
   ];
@@ -181,7 +198,7 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
               <>
                 <div className="home-hero-chips">
                   {!paid && (
-                    <span className={`student-chip ${cancelled ? "is-bad" : "is-warn"}`}>{cancelled ? "Cancelled" : "Payment pending"}</span>
+                    <span className={"student-chip is-bad"}>{cancelled ? "Cancelled" : "Payment pending"}</span>
                   )}
                   {status.letter && (
                     <span className="student-chip">
@@ -200,7 +217,7 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
         {failed ? (
           <ErrorState title="We could not load your details" message={failed} onRetry={() => setReloadKey((key) => key + 1)} />
         ) : (
-          <div className={`student-home-status ${status?.letter ? "is-issued" : ""}`} role="status">
+          <div className={`student-home-status ${status?.letter ? "is-issued" : status ? "action-note" : ""}`} role="status">
             {status ? letterMessage() : <Skeleton height={16} width="60%" />}
           </div>
         )}
@@ -208,7 +225,7 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
         {/* Progress */}
         <ol className="student-journey" aria-label="Your progress">
           {journey.map((step, index) => (
-            <li key={step.label} className={step.done ? "is-done" : index === current ? "is-current" : ""}>
+            <li key={step.label} className={[step.done ? "is-done" : index === current ? "is-current" : "", step.todo ? "is-todo" : ""].filter(Boolean).join(" ")}>
               <span className="student-journey-dot">{step.done ? <Check size={14} /> : index + 1}</span>
               <span className="student-journey-label">
                 {step.label}
@@ -228,7 +245,7 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
               <button
                 key={option.title}
                 type="button"
-                className={`student-home-card tone-${index % 4} ${available ? "" : "is-soon"}`}
+                className={`student-home-card tone-${index % 4} ${available ? "" : "is-soon"} ${option.todo ? "is-todo" : ""}`}
                 onClick={option.action}
                 disabled={!available}
               >
@@ -236,9 +253,9 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
                   <Icon size={22} />
                 </span>
                 <span className="student-home-card-title">{option.title}</span>
-                <span className="student-home-card-text">{option.text}</span>
+                <span className={`student-home-card-text ${option.todo ? "action-note" : ""}`}>{option.text}</span>
                 {available ? (
-                  <span className="student-home-open">
+                  <span className={`student-home-open ${option.todo ? "action-button" : ""}`}>
                     {option.openLabel ?? "Open"} <ArrowRight size={14} />
                   </span>
                 ) : (
@@ -248,6 +265,8 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
             );
           })}
         </div>
+
+        {!cancelled && <EmailNotice registered />}
 
         {status ? <StudentProfile student={status.student} /> : !failed && <StudentProfileSkeleton />}
       </section>

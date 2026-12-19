@@ -9,4 +9,5 @@ import "./styles/responsive-fixes.css";
 import "./styles/form-controls.css";
 import "./styles/password-toggle.css";
 import "./styles/payment-checkout.css";
+import "./styles/action-note.css";
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

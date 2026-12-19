@@ -58,17 +58,15 @@ export interface PaymentStudent {
   courseName?: string;
   batchName?: string;
   mobileNo?: string;
-  email?: string;
 }
 
 // What Razorpay Checkout shows under "Ficus Global" and keeps with the payment: it already shows the payer's
-// mobile number and email (prefill), so the student's own details go in the description and the notes.
+// mobile number (prefill), so the student's own details go in the description and the notes. The email is not sent.
 export function describePayment(student: PaymentStudent): { title: string; description: string; notes: Record<string, string> } {
   const clean = (value?: string) => (value ?? "").trim();
-  // Name, email and mobile first: they are what the payer must recognise in the dialog
+  // Name and mobile first: they are what the payer must recognise in the dialog
   const description = [
     clean(student.fullName),
-    clean(student.email),
     clean(student.mobileNo) && `+91 ${clean(student.mobileNo)}`,
     clean(student.registrationNumber) && `Reg. ${clean(student.registrationNumber)}`,
     clean(student.courseName) || "Internship",
@@ -87,7 +85,6 @@ export function describePayment(student: PaymentStudent): { title: string; descr
   add("course", student.courseName);
   add("batch", student.batchName);
   add("mobile", student.mobileNo);
-  add("email", student.email);
   // Checkout prints this heading large in its left panel (the description is not shown by every Checkout layout)
   const first = clean(student.fullName);
   const title = first ? `${first} · Ficus Global` : "Ficus Global";

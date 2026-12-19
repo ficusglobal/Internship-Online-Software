@@ -176,11 +176,11 @@ function ApprovalNotice({ summary }: { summary: AsyncState<CafeSummary> }) {
       <div>
         <h2>{reason ? "Your cyber cafe is not approved to register students" : "Your cyber cafe is waiting for admin approval"}</h2>
         {reason ? (
-          <p>
+          <p className="action-note">
             <b>Reason:</b> {reason.replace(/\.$/, "")}. Please contact the portal team.
           </p>
         ) : (
-          <p>You can register students after it is approved. We will email you.</p>
+          <p className="action-note">You can register students after it is approved. We will email you.</p>
         )}
       </div>
       <button type="button" className="button button-outline" onClick={summary.reload} disabled={summary.loading}>

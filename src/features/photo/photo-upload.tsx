@@ -113,17 +113,17 @@ export function PhotoUpload({ registrationId, authToken, onChange }: PhotoUpload
             <CheckCircle2 size={16} /> Photo uploaded / फोटो अपलोड हो गई
           </span>
         ) : (
-          <span className="photo-box-state">
+          <span className={`photo-box-state ${canChange ? "action-note" : ""}`}>
             <Camera size={16} /> No photo yet / अभी फोटो नहीं है
           </span>
         )}
         {canChange ? (
           <>
-            <label>
+            <label className={status.hasPhoto ? undefined : "is-todo"}>
               {status.hasPhoto ? "Change photo / फोटो बदलें" : "Passport-size photo / पासपोर्ट साइज़ फोटो"}
               <input ref={inputRef} type="file" accept={PHOTO_ACCEPT} disabled={busy} onChange={(event) => void choose(event.target.files?.[0])} />
             </label>
-            <small className="consent-hint">
+            <small className="consent-hint action-note">
               JPG or PNG, up to {PHOTO_MAX_KB} KB. / JPG या PNG, अधिकतम {PHOTO_MAX_KB} KB।
             </small>
             {busy && (
@@ -133,7 +133,7 @@ export function PhotoUpload({ registrationId, authToken, onChange }: PhotoUpload
             )}
           </>
         ) : (
-          <small className="consent-hint">The acceptance letter is issued, so the photo can no longer be changed. / पत्र जारी हो चुका है, इसलिए फोटो बदली नहीं जा सकती।</small>
+          <small className="consent-hint action-note">The acceptance letter is issued, so the photo can no longer be changed. / पत्र जारी हो चुका है, इसलिए फोटो बदली नहीं जा सकती।</small>
         )}
         {error && <small className="field-error">{error}</small>}
       </div>

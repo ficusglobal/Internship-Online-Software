@@ -123,7 +123,7 @@ export function ConsentUpload({ registrationId, authToken, onChange }: ConsentUp
 
   return (
     <div className="consent-box">
-      <div className={`consent-state consent-state-${!uploaded ? "missing" : summary.consentStatus?.toLowerCase()}`} role="status">
+      <div className={`consent-state ${!uploaded || rejected ? "action-note" : ""} consent-state-${!uploaded ? "missing" : summary.consentStatus?.toLowerCase()}`} role="status">
         {!uploaded ? (
           <>
             <FileUp size={16} /> Not uploaded yet / अभी अपलोड नहीं हुआ
@@ -143,7 +143,7 @@ export function ConsentUpload({ registrationId, authToken, onChange }: ConsentUp
         )}
       </div>
       {rejected && summary.rejectionReason && (
-        <p className="consent-reason">
+        <p className="consent-reason action-note">
           <b>Reason / कारण:</b> {summary.rejectionReason}
         </p>
       )}
@@ -155,7 +155,7 @@ export function ConsentUpload({ registrationId, authToken, onChange }: ConsentUp
       )}
 
       {!approved && !cancelled && (
-        <div className="consent-picker">
+        <div className={`consent-picker ${!uploaded || rejected ? "is-todo" : ""}`}>
           <label>
             {uploaded ? "Replace the consent letter / सहमति पत्र बदलें" : "Consent letter / सहमति पत्र"}
             <input
@@ -166,11 +166,11 @@ export function ConsentUpload({ registrationId, authToken, onChange }: ConsentUp
               onChange={(event) => void choose(event.target.files?.[0])}
             />
           </label>
-          <small className="consent-hint">
+          <small className="consent-hint action-note">
             PDF, JPG or PNG, up to {CONSENT_MAX_KB} KB. / PDF, JPG या PNG, अधिकतम {CONSENT_MAX_KB} KB।
           </small>
           {fileError && <small className="field-error">{fileError}</small>}
-          <Button type="button" disabled={!file || busy !== ""} onClick={() => void upload()}>
+          <Button type="button" className="action-button" disabled={!file || busy !== ""} onClick={() => void upload()}>
             {busy === "uploading" ? <LoaderCircle className="spin" size={16} /> : <FileUp size={16} />}
             {busy === "uploading" ? "Uploading…" : "Upload / अपलोड करें"}
           </Button>

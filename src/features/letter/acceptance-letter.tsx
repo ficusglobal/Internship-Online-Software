@@ -198,7 +198,6 @@ export function AcceptanceLetter({
         ...describePayment(details),
         customer: {
           name: details.fullName ?? "",
-          email: details.email ?? "",
           contact: details.mobileNo ?? "",
         },
       });
@@ -297,7 +296,7 @@ export function AcceptanceLetter({
           <div className="fg-letter-toolbar">
             <div>
               <h1>Acceptance Letter</h1>
-              <p>
+              <p className={letter ? undefined : "action-note"}>
                 {letter
                   ? `Letter No. ${letter.letterNumber}. Download your internship acceptance letter below.`
                   : "Your acceptance letter is issued once the payment is confirmed."}
@@ -323,7 +322,7 @@ export function AcceptanceLetter({
             {letter ? (
               issueDate && <small>Issued on {issueDate}</small>
             ) : (
-              <small>Not issued yet. It appears here after payment is confirmed.</small>
+              <small className="action-note">Not issued yet. It appears here after payment is confirmed.</small>
             )}
             {!letter && issueError && (
               <small className="letter-issue-error" role="alert">
@@ -348,8 +347,8 @@ export function AcceptanceLetter({
 
           {needsPayment && (
             <Card className="info-card letter-payment-card">
-              <h3>Complete payment / भुगतान पूरा करें</h3>
-              <p>
+              <h3 className="action-note">Complete payment / भुगतान पूरा करें</h3>
+              <p className="action-note">
                 Your registration is saved. Pay the convenience fee to finish registration and receive your
                 acceptance letter.
               </p>
@@ -365,16 +364,17 @@ export function AcceptanceLetter({
                 amount={payFee}
               />
               {!consentReady(consent) && (
-                <p className="letter-payment-blocked">
+                <p className="letter-payment-blocked action-note">
                   Upload the consent letter above to open the payment. / भुगतान के लिए पहले सहमति पत्र अपलोड करें।
                 </p>
               )}
               {needsEmail && details?.email && (
                 <div className="letter-email-verify">
-                  <p>
+                  <p className="action-note">
                     Verify <b>{details.email}</b> with the 6-digit code, then pay. / ईमेल सत्यापित करें, फिर भुगतान करें।
                   </p>
                   <EmailOtp
+                    studentAction
                     email={details.email}
                     onVerified={() => {
                       setNeedsEmail(false);
@@ -383,7 +383,7 @@ export function AcceptanceLetter({
                   />
                 </div>
               )}
-              <Button onClick={() => void payNow()} disabled={paying || needsEmail || !consentReady(consent)}>
+              <Button className="action-button" onClick={() => void payNow()} disabled={paying || needsEmail || !consentReady(consent)}>
                 {paying ? <LoaderCircle className="spin" size={16} /> : <CreditCard size={16} />}
                 {paying
                   ? "Processing…"

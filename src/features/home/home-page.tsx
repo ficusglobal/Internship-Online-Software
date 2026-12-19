@@ -1,4 +1,4 @@
-import { ArrowRight, BadgeCheck, CalendarCheck, ChevronDown, Clock, CreditCard, FileCheck2, GraduationCap, Handshake, Landmark, type LucideIcon, Mail, MapPin, MessageCircle, Phone, QrCode, Smartphone, Store, UserCheck, Wallet } from "lucide-react";
+import { ArrowRight, BadgeCheck, CalendarCheck, ChevronDown, Clock, CreditCard, FileCheck2, GraduationCap, Globe, Handshake, Landmark, type LucideIcon, Mail, MapPin, MessageCircle, Phone, QrCode, Smartphone, Store, UserCheck, Wallet } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { COURSES_LABEL, COURSE_LABEL } from "../../constants/labels";
 import { Link, useLocation } from "react-router-dom";
@@ -11,6 +11,7 @@ import { useAsync } from "../../lib/use-async";
 import { BrandLogo } from "../../shared/components/brand-logo";
 import { ErrorState } from "../../shared/components/error-state";
 import { Skeleton } from "../../shared/components/skeleton";
+import { EmailNotice } from "../registration/email-notice";
 import { CAFE_FAQS, STUDENT_FAQS, type Faq } from "./home-content";
 import { loadCatalog, type CatalogCourse } from "./home-data";
 import "../../styles/home-page.css";
@@ -35,7 +36,7 @@ export function HomePage({ onRegister, onLogin, onCafeRegister, onCafeLogin }: H
   const courses = catalog.data ?? [];
   const { hash, key } = useLocation();
 
-  // The header's Features / FAQ / Contact links open /#features etc.: scroll to that section (smoothly)
+  // The header's We Provide / FAQ / Contact links open /#features etc.: scroll to that section (smoothly)
   useEffect(() => {
     const id = hash.replace(/^#/, "");
     if (!id) return;
@@ -47,6 +48,9 @@ export function HomePage({ onRegister, onLogin, onCafeRegister, onCafeLogin }: H
   return (
     <div className="home">
       <Hero onRegister={onRegister} onLogin={onLogin} onCafeRegister={onCafeRegister} onCafeLogin={onCafeLogin} />
+      <div className="home-wrap home-notice">
+        <EmailNotice />
+      </div>
       <CoursesSection catalog={catalog} courses={courses} onRegister={onRegister} />
       <FeaturesSection />
       <PartnerBanner onCafeRegister={onCafeRegister} onCafeLogin={onCafeLogin} />
@@ -62,6 +66,7 @@ const CONTACTS: Array<{ icon: LucideIcon; label: string; value: string; href?: s
   { icon: Mail, label: "Email", value: "training@ficusglobal.com", href: "mailto:training@ficusglobal.com" },
   { icon: Phone, label: "Phone", value: "7654441009", href: "tel:+917654441009" },
   { icon: MessageCircle, label: "WhatsApp", value: "Chat with support", href: "https://wa.me/917654441009" },
+  { icon: Globe, label: "Website", value: "ficusglobal.com", href: "https://ficusglobal.com/" },
   { icon: MapPin, label: "Head office", value: "Central Ashoka, Argora, Ranchi", wide: true },
   { icon: MapPin, label: "Branch office", value: "Oppt. Red Rose Public School, Near S.K College, Thatia, Rosera, Samastipur", wide: true },
 ];
@@ -85,7 +90,7 @@ function HomeFooter({ onRegister, onLogin, onCafeRegister, onCafeLogin }: HomePa
           <h3>Cyber cafes</h3>
           <button type="button" onClick={onCafeRegister}>Sign up</button>
           <button type="button" onClick={onCafeLogin}>Sign in</button>
-          <Link to={`${paths.home}#features`}>Features</Link>
+          <Link to={`${paths.home}#features`}>We Provide</Link>
         </nav>
         <section className="home-footer-contact" aria-label="Contact us">
           <h3>Contact us</h3>
@@ -248,7 +253,7 @@ function Hero({ onRegister, onLogin, onCafeRegister, onCafeLogin }: HomePageProp
                       onPointerEnter={(event) => (hovered.current = event.pointerType === "mouse")}
                       onPointerLeave={() => (hovered.current = false)}
                     >
-                      <button type="button" className="home-btn is-light" onClick={slide.primary.onClick} onPointerEnter={slide.primary.onIntent} onFocus={slide.primary.onIntent}>
+                      <button type="button" className={`home-btn is-light ${slide.key === "student" ? "action-button" : ""}`} onClick={slide.primary.onClick} onPointerEnter={slide.primary.onIntent} onFocus={slide.primary.onIntent}>
                         {slide.primary.label} <ArrowRight size={16} />
                       </button>
                       <button type="button" className="home-btn is-outline-light" onClick={slide.secondary.onClick}>
@@ -337,7 +342,7 @@ function CoursesSection({ catalog, courses, onRegister }: { catalog: { loading: 
                       ) : null}
                     </ul>
                   )}
-                  <button type="button" className="home-btn is-primary" onClick={onRegister} onPointerEnter={() => preload("registration")} onFocus={() => preload("registration")}>
+                  <button type="button" className="home-btn is-primary action-button" onClick={onRegister} onPointerEnter={() => preload("registration")} onFocus={() => preload("registration")}>
                     Enroll now <ArrowRight size={15} />
                   </button>
                 </div>
@@ -356,7 +361,7 @@ function FeaturesSection() {
   return (
     <section className="home-section is-tinted" id="features">
       <div className="home-wrap">
-        <SectionHead eyebrow="Features" title={<>Everything you need, <em>nothing you don't</em></>} text="From registration to your acceptance letter, every step happens online." />
+        <SectionHead eyebrow="We Provide" title={<>Everything you need, <em>nothing you don't</em></>} text="From registration to your acceptance letter, every step happens online." />
         <div className="home-features">
           <article className="home-feature is-wide">
             <span className="home-feature-icon">

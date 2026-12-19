@@ -260,8 +260,8 @@
 }
 
 .student-chip.is-bad {
-  background: #dc2626;
-  border-color: #dc2626;
+  background: #be123c;
+  border-color: #be123c;
 }
 
 .home-hero-meta {
@@ -502,8 +502,8 @@
 }
 
 .student-journey-note.is-bad {
-  background: #fee2e2;
-  color: #991b1b;
+  background: #ffe4e6;
+  color: #9f1239;
 }
 
 @media (min-width: 1024px) {
