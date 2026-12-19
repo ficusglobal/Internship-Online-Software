@@ -134,6 +134,10 @@ export interface BatchCreateInput {
   maxStudents?: number;
   registrationStartDate?: string;
   registrationEndDate?: string;
+  // "HH:mm", India time
+  classStartTime?: string;
+  classEndTime?: string;
+  supervisorName?: string;
 }
 
 export interface BatchUpdateInput {
@@ -151,6 +155,13 @@ export interface BatchUpdateInput {
   // A field left out keeps its value, so removing one needs its own flag
   clearRegistrationDates?: boolean;
   clearMaxStudents?: boolean;
+  // "HH:mm", India time
+  classStartTime?: string;
+  classEndTime?: string;
+  // "" removes the supervisor
+  supervisorName?: string;
+  // Removes both class times
+  clearClassTime?: boolean;
 }
 
 // PATCH /admin/students/{studentId}: only the fields that changed; fatherName "" removes it

@@ -1,5 +1,6 @@
-import { ArrowRight, Award, CalendarCheck, Check, FileText, LogOut } from "lucide-react";
+import { ArrowRight, Award, CalendarCheck, Check, FileText, LogOut, type LucideIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
+import { studentAttendanceApi, type StudentLogSummary } from "../../lib/attendance-api";
 import { acceptanceLetterApi, ApiError, authApi, consentApi, type AcceptanceLetter, type ConsentSummary, type StudentDetails } from "../../lib/auth-api";
 import { ErrorState } from "../../shared/components/error-state";
 import { Skeleton, SkeletonRegion } from "../../shared/components/skeleton";
@@ -13,6 +14,7 @@ import { COURSE_LABEL_BILINGUAL } from "../../constants/labels";
 import { internshipIsOver } from "./student-certificate-rules";
 
 const StudentCertificate = lazy(() => import("./student-certificate"));
+const StudentAttendance = lazy(() => import("./student-attendance"));
 
 interface StudentHomeProps {
   name: string;
@@ -59,6 +61,23 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
   const [failed, setFailed] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [certificateOpen, setCertificateOpen] = useState(false);
+  const [attendanceOpen, setAttendanceOpen] = useState(false);
+  // The student's internships with attendance; null while loading, "error" when they could not be read. Loaded on its
+  // own, so a failure here never hides the rest of the page.
+  const [logs, setLogs] = useState<StudentLogSummary[] | "error" | null>(null);
+  const [logsKey, setLogsKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setLogs(null);
+    studentAttendanceApi
+      .logs()
+      .then((list) => active && setLogs(list ?? []))
+      .catch(() => active && setLogs("error"));
+    return () => {
+      active = false;
+    };
+  }, [logsKey]);
 
   useEffect(() => {
     let active = true;
@@ -97,7 +116,9 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
 
   // The certificate lives here (not on the acceptance letter page) and opens once the internship is over
   const certificateReady = Boolean(status?.letter) && internshipIsOver(status?.letter?.batchEndDate);
-  const options = [
+  // Attendance sheets the admin has approved
+  const readyLogs = Array.isArray(logs) ? logs.filter((log) => log.canDownload) : [];
+  const options: Array<{ title: string; icon: LucideIcon; action?: () => void; text: string; soon?: boolean; openLabel?: string }> = [
     { title: "Acceptance letter", icon: FileText, action: onOpenLetter, text: "View and download your letter" },
     {
       title: "Certificate",
@@ -106,7 +127,20 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
       text: certificateReady ? "View and download your certificate" : "Available after your internship is over",
       soon: false,
     },
-    { title: "View attendance", icon: CalendarCheck, action: undefined, text: "Your attendance record" },
+    {
+      title: "Attendance sheet",
+      icon: CalendarCheck,
+      action: readyLogs.length ? () => setAttendanceOpen(true) : logs === "error" ? () => setLogsKey((key) => key + 1) : undefined,
+      text: readyLogs.length
+        ? "View and download your attendance sheet"
+        : logs === "error"
+          ? "Could not check your attendance sheet. Press to try again"
+          : logs === null
+            ? "Checking your attendance sheet…"
+            : "Available after your attendance is approved",
+      soon: false,
+      openLabel: logs === "error" ? "Try again" : undefined,
+    },
   ];
 
   const student = status?.student;
@@ -205,7 +239,7 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
                 <span className="student-home-card-text">{option.text}</span>
                 {available ? (
                   <span className="student-home-open">
-                    Open <ArrowRight size={14} />
+                    {option.openLabel ?? "Open"} <ArrowRight size={14} />
                   </span>
                 ) : (
                   option.soon !== false && <span className="student-home-soon">Coming soon</span>
@@ -218,6 +252,11 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
         {status ? <StudentProfile student={status.student} /> : !failed && <StudentProfileSkeleton />}
       </section>
 
+      {attendanceOpen && readyLogs.length > 0 && (
+        <Suspense fallback={null}>
+          <StudentAttendance logs={readyLogs} student={student ?? {}} onClose={() => setAttendanceOpen(false)} />
+        </Suspense>
+      )}
       {certificateOpen && status?.letter && (
         <Suspense fallback={null}>
           <StudentCertificate student={status.student} letter={status.letter} onClose={() => setCertificateOpen(false)} />

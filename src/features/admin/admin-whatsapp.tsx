@@ -15,6 +15,7 @@ import {
   ActiveBadge,
   AddButton,
   Avatar,
+  deactivateConfirm,
   deleteConfirm,
   describeError,
   EmptyState,
@@ -89,7 +90,7 @@ export function WhatsappSection() {
   const toggle = (group: WhatsappGroup) => {
     const active = group.isActive !== false;
     void rows
-      .run(`g${group.id}`, () => adminApi.updateWhatsappGroup(group.id, { isActive: !active }), active ? "Group deactivated." : "Group activated.")
+      .run(`g${group.id}`, () => adminApi.updateWhatsappGroup(group.id, { isActive: !active }), active ? "Group deactivated." : "Group activated.", active ? deactivateConfirm("WhatsApp group", group.groupName, "will be switched off.") : undefined)
       .then((ok) => ok && reload());
   };
 

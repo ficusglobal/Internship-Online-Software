@@ -11,9 +11,11 @@ import { Input } from "../../shared/components/ui";
 import { toast } from "../../shared/components/toast";
 import { CalendarPlus, History, Info } from "lucide-react";
 import { COURSE_LABEL, COURSES_LABEL } from "../../constants/labels";
+import { toTime } from "../../lib/attendance";
 import {
   ActiveBadge,
   AddButton,
+  deactivateConfirm,
   deleteConfirm,
   describeError,
   EmptyState,
@@ -92,7 +94,7 @@ export function CoursesSection() {
   const toggleCourse = (course: AdminCourse) => {
     const active = course.isActive !== false;
     void rows
-      .run(`course${course.id}`, () => adminApi.course.update(course.id, { isActive: !active }), active ? "Course deactivated." : "Course activated.")
+      .run(`course${course.id}`, () => adminApi.course.update(course.id, { isActive: !active }), active ? "Course deactivated." : "Course activated.", active ? deactivateConfirm("course", course.name, "will no longer be offered in the registration form.") : undefined)
       .then((ok) => ok && reloadCourses());
   };
 
@@ -109,7 +111,7 @@ export function CoursesSection() {
   const toggleBatch = (batch: AdminBatch) => {
     const active = batch.isActive !== false;
     void rows
-      .run(`batch${batch.id}`, () => adminApi.batch.update(batch.id, { isActive: !active }), active ? "Batch deactivated." : "Batch activated.")
+      .run(`batch${batch.id}`, () => adminApi.batch.update(batch.id, { isActive: !active }), active ? "Batch deactivated." : "Batch activated.", active ? deactivateConfirm("batch", batch.batchName, "will no longer be offered in the registration form.") : undefined)
       .then((ok) => ok && reloadBatches());
   };
 
@@ -202,7 +204,7 @@ export function CoursesSection() {
         {batchError ? (
           <ErrorState title="Couldn't load batches" message={batchError} onRetry={reloadBatches} />
         ) : batches === null ? (
-          <TableSkeleton headers={["Batch", COURSE_LABEL, "Start date", "End date", "Registration opens", "Registration closes", "Fee", "Max students", "Status", "Batch status", "Actions"]} rows={4} rowHeight={57} label="Loading batches" />
+          <TableSkeleton headers={["Batch", COURSE_LABEL, "Start date", "End date", "Registration opens", "Registration closes", "Fee", "Max students", "Class time", "Supervisor", "Status", "Batch status", "Actions"]} rows={4} rowHeight={57} label="Loading batches" />
         ) : batches.length === 0 ? (
           <EmptyState text={courseId ? "No batches for this course yet." : "No batches yet."} actionLabel="Add batch" onAction={() => setBatchEditor({})} />
         ) : batchView.rows && batchView.matches === 0 ? (
@@ -221,6 +223,8 @@ export function CoursesSection() {
                     <th>Registration closes</th>
                     <th>Fee</th>
                     <th>Max students</th>
+                    <th>Class time</th>
+                    <th>Supervisor</th>
                     <th>Status</th>
                     <th>Batch status</th>
                     <th>Actions</th>
@@ -237,6 +241,8 @@ export function CoursesSection() {
                       <td className="admin-nowrap">{dateTime(batch.registrationEndDate) || "No end date"}</td>
                       <td>₹{batch.fee}</td>
                       <td>{batch.maxStudents ?? "No limit"}</td>
+                      <td className="admin-nowrap">{batch.classStartTime || batch.classEndTime ? `${toTime(batch.classStartTime) || "—"} – ${toTime(batch.classEndTime) || "—"}` : "—"}</td>
+                      <td>{batch.supervisorName || "—"}</td>
                       <td><ActiveBadge active={batch.isActive} /></td>
                       <td>{batch.status ?? "—"}</td>
                       <td>
@@ -425,6 +431,9 @@ function BatchModal({ batch, courses, batches, defaultCourseId, onClose, onSaved
     status: batch?.status ?? "",
     registrationStartDate: toLocalInput(batch?.registrationStartDate),
     registrationEndDate: toLocalInput(batch?.registrationEndDate),
+    classStartTime: toTime(batch?.classStartTime),
+    classEndTime: toTime(batch?.classEndTime),
+    supervisorName: batch?.supervisorName ?? "",
   };
   const form = useAdminForm({ ...saved, courseId: saved.courseId || defaultCourseId });
   const labels = { courseId: COURSE_LABEL, batchName: "Batch name", startDate: "Start date", endDate: "End date", fee: "Fee" };
@@ -477,6 +486,13 @@ function BatchModal({ batch, courses, batches, defaultCourseId, onClose, onSaved
     if (v.registrationStartDate && v.registrationEndDate && v.registrationEndDate < v.registrationStartDate) {
       errors.registrationEndDate = "Registration end date cannot be before the registration start date";
     }
+    const noClassTime = !v.classStartTime && !v.classEndTime;
+    (["classStartTime", "classEndTime"] as const).forEach((key) => {
+      if (isIncomplete(event.currentTarget, key)) errors[key] = "Enter the full time";
+      // The two times are the default entry and exit time, so they are given (and removed) together
+      else if (!v[key] && !noClassTime) errors[key] = "Enter both class times, or leave both empty";
+    });
+    if (v.classStartTime && v.classEndTime && v.classEndTime <= v.classStartTime) errors.classEndTime = "Class end time must be after the start time";
 
     const changed = (key: keyof typeof saved) => v[key].trim() !== saved[key];
     // A changed value, or undefined (= leave it as it is)
@@ -493,6 +509,10 @@ function BatchModal({ batch, courses, batches, defaultCourseId, onClose, onSaved
       registrationStartDate: text("registrationStartDate"),
       registrationEndDate: text("registrationEndDate"),
       clearMaxStudents: saved.maxStudents && !v.maxStudents.trim() ? true : undefined,
+      // Sent as a pair, so the API always compares the two new times with each other
+      ...(!noClassTime && (changed("classStartTime") || changed("classEndTime")) ? { classStartTime: v.classStartTime, classEndTime: v.classEndTime } : {}),
+      clearClassTime: (saved.classStartTime || saved.classEndTime) && noClassTime ? true : undefined,
+      supervisorName: changed("supervisorName") ? v.supervisorName.trim() : undefined,
       clearRegistrationDates: (saved.registrationStartDate || saved.registrationEndDate) && noDates ? true : undefined,
     };
     if (editing && Object.keys(errors).length === 0 && Object.values(update).every((value) => value === undefined)) {
@@ -513,6 +533,9 @@ function BatchModal({ batch, courses, batches, defaultCourseId, onClose, onSaved
               maxStudents: optionalNumber(v.maxStudents),
               registrationStartDate: v.registrationStartDate || undefined,
               registrationEndDate: v.registrationEndDate || undefined,
+              classStartTime: v.classStartTime || undefined,
+              classEndTime: v.classEndTime || undefined,
+              supervisorName: v.supervisorName.trim() || undefined,
             }),
       editing ? "Batch updated." : "Batch added.",
       onSaved,
@@ -623,6 +646,24 @@ function BatchModal({ batch, courses, batches, defaultCourseId, onClose, onSaved
             </button>
           </div>
         )}
+        <label>
+          Class start time
+          <Input type="time" name="classStartTime" value={form.values.classStartTime} onChange={form.change("classStartTime")} />
+          <small className="admin-subtext">India time. The default entry time in the attendance.</small>
+          <FieldMessage name="classStartTime" fields={form.fields} />
+        </label>
+        <label>
+          Class end time
+          <Input type="time" name="classEndTime" value={form.values.classEndTime} onChange={form.change("classEndTime")} />
+          <small className="admin-subtext">India time. The default exit time in the attendance.</small>
+          <FieldMessage name="classEndTime" fields={form.fields} />
+        </label>
+        <label className="admin-span-2">
+          Supervisor name
+          <Input maxLength={150} value={form.values.supervisorName} onChange={form.change("supervisorName")} placeholder="e.g. Dr. R. K. Sharma" />
+          <small className="admin-subtext">Printed as the signature on the attendance sheet.</small>
+          <FieldMessage name="supervisorName" fields={form.fields} />
+        </label>
         {editing && (
           <label>
             Status *

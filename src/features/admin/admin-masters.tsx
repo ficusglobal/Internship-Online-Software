@@ -8,6 +8,7 @@ import { Input } from "../../shared/components/ui";
 import {
   ActiveBadge,
   AddButton,
+  deactivateConfirm,
   deleteConfirm,
   EmptyState,
   FieldMessage,
@@ -56,7 +57,7 @@ function UniversitiesPanel({ universities, loading, onChanged }: { universities:
   const toggle = (item: AdminUniversity) => {
     const active = item.active !== false;
     void rows
-      .run(`u${item.id}`, () => adminApi.university.update(item.id, { active: !active }), active ? "University deactivated." : "University activated.")
+      .run(`u${item.id}`, () => adminApi.university.update(item.id, { active: !active }), active ? "University deactivated." : "University activated.", active ? deactivateConfirm("university", item.name, "will no longer be offered in the registration form.") : undefined)
       .then((ok) => ok && onChanged());
   };
 

@@ -5,6 +5,7 @@ import { adminApi, type AdminDistrict, type AdminUniversity } from "../../lib/ad
 import type { AccountRole } from "../../lib/session";
 import { paths } from "../../lib/routes";
 import { AdministratorsSection } from "./admin-administrators";
+import { AttendanceSection } from "./admin-attendance";
 import { CafesSection, CafeStudentsPage } from "./admin-cafes";
 import { CollegesSection } from "./admin-colleges";
 import { CoursesSection } from "./admin-courses";
@@ -21,7 +22,7 @@ import { AppShell } from "../../shared/components/app-shell";
 import { COURSES_LABEL } from "../../constants/labels";
 import { ConfirmHost } from "../../shared/components/confirm-dialog";
 
-type Section = "overview" | "students" | "cafes" | "consents" | "colleges" | "courses" | "masters" | "reference" | "whatsapp" | "letters" | "administrators";
+type Section = "overview" | "students" | "attendance" | "cafes" | "consents" | "colleges" | "courses" | "masters" | "reference" | "whatsapp" | "letters" | "administrators";
 
 interface SectionConfig {
   id: Section;
@@ -33,13 +34,16 @@ interface SectionConfig {
 }
 
 // The backend allows /api/admin/** to SUPER_ADMIN only. A UNIVERSITY_ADMIN is an admin for the
-// student endpoints (profile, consent file, letter, group) and nothing else, so it only gets Students.
+// student endpoints (profile, consent file, letter, group) and for uploading a class list, so it only gets
+// Students and Attendance.
 const SECTIONS: SectionConfig[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard, superAdminOnly: true, group: "" },
   { id: "students", label: "Students", icon: Users, superAdminOnly: false, group: "People" },
   { id: "cafes", label: "Cyber cafes", icon: Store, superAdminOnly: true, group: "People" },
   { id: "consents", label: "Consent letters", icon: FileCheck2, superAdminOnly: true, group: "People" },
   { id: "letters", label: "Acceptance letters", icon: FileText, superAdminOnly: true, group: "People" },
+  // A university admin may only upload class lists there
+  { id: "attendance", label: "Attendance", icon: CalendarCheck, superAdminOnly: false, group: "People" },
   { id: "colleges", label: "Colleges", icon: Building2, superAdminOnly: true, group: "Academics" },
   { id: "courses", label: COURSES_LABEL, icon: BookOpen, superAdminOnly: true, group: "Academics" },
   { id: "masters", label: "Universities & districts", icon: Landmark, superAdminOnly: true, group: "Academics" },
@@ -50,7 +54,6 @@ const SECTIONS: SectionConfig[] = [
 
 // Parts of the dashboard whose backend APIs are not ready yet. They are shown but disabled.
 const UNAVAILABLE = [
-  { label: "Attendance", icon: CalendarCheck },
   { label: "Payments", icon: CreditCard },
   { label: "Internships", icon: GraduationCap },
   { label: "Settings", icon: Settings },
@@ -144,6 +147,7 @@ export function AdminDashboard({ name, accountRole, onLogout }: AdminDashboardPr
               <StudentsSection canEdit={superAdmin} initialId={studentId} onLookup={openStudent} onBack={superAdmin ? () => choose("students") : undefined} />
             </>
           )}
+          {section === "attendance" && <AttendanceSection superAdmin={superAdmin} />}
           {superAdmin && (
             <>
               {section === "overview" && <Overview

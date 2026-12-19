@@ -8,6 +8,7 @@ import { Input } from "../../shared/components/ui";
 import {
   ActiveBadge,
   AddButton,
+  deactivateConfirm,
   deleteConfirm,
   describeError,
   EmptyState,
@@ -72,7 +73,7 @@ function NamedListPanel<Item extends Named>({ config }: { config: NamedListConfi
   const toggle = (item: Item) => {
     const active = isRecordActive(item) !== false;
     void rows
-      .run(`n${item.id}`, () => config.update(item.id, { active: !active }), active ? `Deactivated ${noun}.` : `Activated ${noun}.`)
+      .run(`n${item.id}`, () => config.update(item.id, { active: !active }), active ? `Deactivated ${noun}.` : `Activated ${noun}.`, active ? deactivateConfirm(noun, item.name, "will no longer be offered in the registration form.") : undefined)
       .then((ok) => ok && reload());
   };
 

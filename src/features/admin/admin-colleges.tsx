@@ -10,6 +10,7 @@ import { Input } from "../../shared/components/ui";
 import {
   ActiveBadge,
   AddButton,
+  deactivateConfirm,
   deleteConfirm,
   describeError,
   EmptyState,
@@ -72,7 +73,7 @@ export function CollegesSection({ universities, districts }: MasterProps) {
   const toggle = (college: AdminCollege) => {
     const active = college.active !== false;
     void rows
-      .run(`c${college.id}`, () => adminApi.college.update(college.id, { active: !active }), active ? "College deactivated." : "College activated.")
+      .run(`c${college.id}`, () => adminApi.college.update(college.id, { active: !active }), active ? "College deactivated." : "College activated.", active ? deactivateConfirm("college", college.name, "will no longer be offered in the registration form.") : undefined)
       .then((ok) => ok && reload());
   };
 

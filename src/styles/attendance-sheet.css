@@ -1,0 +1,312 @@
+/* The printed attendance sheet, copied from the Ficus Global original. Each page is a fixed A4 canvas (794x1123px),
+   always light because it is a printed document. The doubled class keeps its fonts above ".admin-scope *". */
+
+/* Bundled (not loaded from Google), so the signature looks the same on every device and in the PDF */
+@font-face {
+  font-family: "Ficus Signature";
+  src: url("../assets/fonts/sacramento-latin.woff2") format("woff2");
+  font-display: block;
+}
+
+.att-sheet-frame {
+  width: 100%;
+  max-width: 794px;
+  margin-inline: auto;
+  overflow: hidden;
+}
+
+.att-sheet-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 794px;
+}
+
+.att-sheet {
+  position: relative;
+  width: 794px;
+  height: 1123px;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: #fff;
+  color: #1d2350;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-align: left;
+}
+
+.att-sheet.att-sheet,
+.att-sheet.att-sheet * {
+  font-family: Arial, Helvetica, sans-serif;
+  letter-spacing: 0;
+}
+
+.att-sheet > div,
+.att-sheet > img {
+  position: absolute;
+}
+
+.att-art {
+  top: 0;
+  left: 0;
+  width: 794px;
+  height: 1123px;
+}
+
+.att-reg {
+  top: 23px;
+  left: 8px;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.att-msme {
+  top: 52px;
+  left: 24px;
+  width: 140px;
+  text-align: center;
+  color: #26304f;
+}
+
+.att-sheet.att-sheet .att-msme-mark {
+  font-family: "Arial Black", Arial, sans-serif;
+  font-size: 27px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 2px;
+}
+
+.att-msme-small {
+  margin-top: 3px;
+  font-size: 6.6px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.att-msme-line {
+  margin-top: 5px;
+  font-size: 8.6px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.att-logo {
+  top: 40px;
+  left: 172px;
+  width: 66px;
+  height: auto;
+}
+
+.att-brand {
+  top: 34px;
+  left: 240px;
+  width: 440px;
+  color: #3f8fcb;
+  font-size: 66px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.att-sheet.att-sheet .att-brand {
+  font-family: "Trebuchet MS", Arial, sans-serif;
+}
+
+.att-tagline {
+  top: 103px;
+  left: 240px;
+  width: 440px;
+  color: #26304f;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.att-office {
+  top: 129px;
+  left: 172px;
+  width: 508px;
+  color: #8c2f2a;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.att-fields {
+  top: 222px;
+  left: 30px;
+  right: 22px;
+  display: flex;
+  gap: 24px;
+}
+
+.att-fields > div {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.att-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 33px;
+}
+
+.att-field-label {
+  flex: none;
+  padding-bottom: 2px;
+  color: #c22a2a;
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.att-field-value {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 25px;
+  line-height: 25px;
+  overflow: hidden;
+  border-bottom: 1px solid #39406e;
+  color: #1f2a6b;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.att-title {
+  top: 412px;
+  left: 258px;
+  width: 278px;
+  color: #fff;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 26px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.att-sheet.att-sheet .att-title {
+  font-family: "Times New Roman", Times, serif;
+}
+
+.att-watermark {
+  top: 500px;
+  left: 217px;
+  width: 360px;
+  height: auto;
+  opacity: 0.12;
+}
+
+/* styles.css gives every table a min-width and cell styles for the app's lists: all of them are set again here */
+.att-sheet table.att-table {
+  position: absolute;
+  top: 454px;
+  left: 50px;
+  width: 694px;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border-spacing: 0;
+  background: transparent;
+  color: #1d2350;
+  font-size: 14px;
+}
+
+.att-sheet .att-table th,
+.att-sheet .att-table td {
+  height: 31px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border: 1.5px solid #2a2f55;
+  background: transparent;
+  color: #1d2350;
+  font-size: 14.5px;
+  line-height: 1.1;
+  text-align: center;
+  text-transform: none;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.att-sheet .att-table th {
+  height: 30px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.att-sheet .att-table th:first-child { width: 124px; }
+.att-sheet .att-table th:nth-child(2) { width: 130px; }
+.att-sheet .att-table th:nth-child(3) { width: 138px; }
+.att-sheet .att-table th:nth-child(4) { width: 126px; }
+
+.att-sheet .att-table .att-day,
+.att-sheet .att-table .att-total td {
+  font-weight: 700;
+}
+
+.att-sheet.att-sheet .att-table .att-sign,
+.att-sheet.att-sheet .att-seal-sign {
+  font-family: "Ficus Signature", "Segoe Script", "Snell Roundhand", cursive;
+  font-weight: 400;
+  color: #1c2f86;
+}
+
+.att-page-number {
+  left: 50px;
+  bottom: 28px;
+  color: #4b5175;
+  font-size: 12px;
+}
+
+.att-seal {
+  right: 34px;
+  bottom: 20px;
+  width: 240px;
+  height: 112px;
+  text-align: center;
+}
+
+.att-seal > * {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+
+.att-seal > img {
+  top: 0;
+  left: 72px;
+  width: 96px;
+  height: auto;
+  opacity: 0.85;
+}
+
+.att-seal-sign {
+  top: 20px;
+  line-height: 44px;
+  white-space: nowrap;
+}
+
+.att-seal-title {
+  bottom: 13px;
+  color: #8c2f2a;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.att-sheet.att-sheet .att-seal-title,
+.att-sheet.att-sheet .att-seal-org {
+  font-family: "Times New Roman", Times, serif;
+}
+
+.att-seal-org {
+  bottom: 0;
+  color: #8c2f2a;
+  font-size: 10px;
+  font-weight: 700;
+}

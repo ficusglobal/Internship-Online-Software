@@ -49,6 +49,14 @@ export const deleteConfirm = (noun: string, name: string): ConfirmOptions => ({
   danger: true,
 });
 
+// Asked before a record is switched off; switching it on again needs no question
+export const deactivateConfirm = (noun: string, name: string, effect: string): ConfirmOptions => ({
+  title: `Deactivate ${noun}?`,
+  message: `“${name}” ${effect} You can activate it again at any time.`,
+  confirmLabel: "Deactivate",
+  danger: true,
+});
+
 export const todayIso = () => {
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -115,7 +123,8 @@ export function useAdminForm<T extends Record<string, string>>(initial: T) {
     setBusy(true);
     try {
       await action();
-      toast.success(successMessage);
+      // "" = the action reported its own result
+      if (successMessage) toast.success(successMessage);
       setValues(initial);
       setFields({});
       onSuccess?.();
@@ -301,6 +310,8 @@ const STATUS_TONE: Record<string, string> = {
   COMPLETED: "ok",
   PAID: "ok",
   APPROVED: "ok",
+  PRESENT: "ok",
+  ABSENT: "bad",
   REGISTERED: "warn",
   PAYMENT_PENDING: "warn",
   PENDING: "warn",

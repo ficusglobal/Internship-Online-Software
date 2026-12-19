@@ -55,7 +55,7 @@ cyber-cafe assisted registration, acceptance letters with QR verification, and a
   - No form is shown inline. The panel header has an "Add …" button; the row's Edit button opens the same form in a modal
     (`FormModal` in `admin-ui.tsx`, built on `shared/components/modal.tsx`) already filled with the record. Mount the modal only
     while it is open (`{editor && <XModal …/>}`) so each opening starts from fresh values.
-  - Deleting or emailing asks first in a confirm modal (`confirmAction`, host mounted in `AdminDashboard`), never `window.confirm`.
+  - Deleting or emailing asks first in a confirm modal (`confirmAction`, also before Deactivate: `deactivateConfirm`; host mounted in `AdminDashboard`), never `window.confirm`.
   - Row actions go through `useRowAction` (busy state, toast, confirm). Server field errors show inline in the modal.
   - The actions column (Actions / Details) is always the **last** column and is pinned to the right: give the table the class
     `has-actions` (`TableSkeleton` does it when the last heading is Actions/Details). Every row runs its main action on click
@@ -152,7 +152,8 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
 ### RBAC
 - `/api/admin/**` is **SUPER_ADMIN only** (SecurityConfig). SUPER_ADMIN sees every dashboard section.
 - UNIVERSITY_ADMIN counts as an admin only on the "owner or admin" endpoints (`/student/{id}`, consent status/file, letter by
-  registration, WhatsApp group), so its dashboard has just **Students** (lookup by student ID or user ID).
+  registration, WhatsApp group), so its dashboard has just **Students** (lookup by student ID or user ID)
+  and **Attendance** (class list upload only, `POST /attendance/import`).
 - Students and cafes reach registration-scoped endpoints only for their own / their registered students (backend checks).
 
 ### Master data (admin)
@@ -197,7 +198,7 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
 - Header: Home / Features / FAQ / Contact scroll to #sections on the home page and the lit tab follows the scroll (scroll-spy in `site-nav.tsx`, listeners removed on unmount). `shared/components/whatsapp-fab.tsx`: floating 'Need support' WhatsApp button (wa.me/917654441009) on public pages, bounces every 7s, timers cleared on unmount.
 - After payment: `/student/payment-success` (`features/payment/payment-success.tsx`, also used by the cyber cafe workspace) with the button "Generate / View acceptance letter" (POST /acceptance-letters/registrations/{id}, retried once on 409/5xx), then the letter page. The letter QR encodes the backend's `verificationUrl` (rebuilt from `verificationCode` if it lacks the code) (the code itself is not printed on the letter).
 - QR address (`verificationUrl()` in `lib/acceptance-letter.ts`): the backend's `verificationUrl` is drawn as given; it is rebuilt from the code on this site only when missing, without the code, or on a placeholder/local host (yourdomain.com, example.*, localhost). The verify page also accepts `/verify-letter` (type or paste a code or whole address, `cleanCode()`).
-- API guide 1 Dec 2026: student list size is 1–500 (one request); dropdown/master lists arrive A–Z from the backend (Others last) and are shown as received (no frontend sorting; sessions are reversed to show the newest first); admin café list is A–Z by shop name. Student lists are paged by the server: each request sends `page` and `size` (no sort parameter exists, so newest first). Consent file limit is 1 MB. A 401 on a call that sends the stored token fires `SESSION_EXPIRED_EVENT` → App signs out and opens that role's login. `acceptanceLetterApi.generate` retries once on 409/5xx.
+- API guide 1 Dec 2026: student list size is 1–500 (one request); dropdown/master lists arrive A–Z from the backend (Others last) and are shown as received (no frontend sorting; sessions are reversed to show the newest first); admin café list is A–Z by shop name. Student lists are paged by the server: each request sends `page` and `size` (no sort parameter exists, so newest first). Consent file limit is 1 MB. A 401 on a call that sends the stored token (or a 403, the live server's answer to a dead token, once the role's own endpoint refuses it too: `checkSession` in `lib/auth-api.ts`) fires `SESSION_EXPIRED_EVENT` → App signs out and opens that role's login. `acceptanceLetterApi.generate` retries once on 409/5xx.
 - Logo image: `src/assets/ficus_logo_small.png` (embedded in the build by `assetsInlineLimit` in `vite.config.ts`), made from `src/assets/ficus_logo.png` (transparent cut-out of your `ficus_logo.jpeg`, kept next to it) is used by BrandLogo (all headers), the letter + certificate header and the favicon (index.html).
 - **API changes 8 Dec 2026**:
   - Cafe sign-up (`features/auth/cafe-register-form.tsx`) verifies the email by OTP first (`registrationEmailApi`) and sends `emailVerificationToken`. `CredentialsForm` in `auth.tsx` is sign-in only.
@@ -235,3 +236,12 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
   (student home, payment-success page, acceptance letter page; the "Complete payment" card for unpaid students stays).
   Home footer: Head office (Central Ashoka, Argora, Ranchi) and Branch office (Rosera, Samastipur); "Ficus Global" in the copyright is amber.
   The letter footer keeps its own address.
+- **Attendance (18 Dec 2026)**, from "Attendance API reference": `lib/attendance-api.ts` (endpoints), `lib/attendance.ts` (formatting, 15 rows per page).
+  - Batch form: class start/end time (both or neither; removed with `clearClassTime`) and supervisor name (`""` removes it).
+  - Admin `/admin/attendance?course=&batch=&tab=&date=&student=`: `admin-attendance.tsx` (day sheet: mark all / selected / one, upload list),
+    `admin-attendance-approvals.tsx` (Approve / Reject = `/approve` / `/unapprove`, a student's every day), `admin-attendance-forms.tsx` (modals).
+    Approved students are locked. Approving opens the day after the batch end date.
+  - Sheet: `features/attendance/attendance-sheet.tsx` (A4, PDF through `downloadLetterPdf`). The signature is `supervisorName` in the bundled
+    font "Ficus Signature" (`src/assets/fonts`, OFL). Father's name, session and mobile are not in the log: they come from `/student/me`
+    (student) or `/admin/students` (admin). The log API lists present days only, so absent days print ("A") only if the API sends them.
+  - Student home card "Attendance sheet" opens once `GET /student/attendance/logs` says `canDownload`.

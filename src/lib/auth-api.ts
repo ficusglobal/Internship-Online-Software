@@ -1,6 +1,6 @@
 import { API_BASE_URL } from "../constants/api";
 import { cached, invalidate } from "./cache";
-import type { AccountRole } from "./session";
+import { loadSession, type AccountRole } from "./session";
 
 export interface AuthResponse {
   token: string;
@@ -256,6 +256,11 @@ export interface InternshipBatch {
   registrationEndDate?: string;
   fee: number;
   status: string;
+  // Daily class time ("HH:mm", India time), the default entry and exit time of the attendance
+  classStartTime?: string;
+  classEndTime?: string;
+  // Signs the attendance sheet
+  supervisorName?: string;
   course?: InternshipCourse;
 }
 
@@ -377,20 +382,56 @@ export async function request<T>(
     },
   });
   if (!response.ok) {
-    // A protected call answered 401: the token is missing, expired or no longer valid -> back to login (API guide)
-    if (response.status === 401 && auth === true) window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+    if (auth === true) void checkSession(response.status);
     throw await toApiError(response);
   }
   return (await response.json().catch(() => null)) as T;
 }
 
-// Fired when a call that sent a token is answered 401; App listens and signs the user out
+// Fired when the server no longer accepts the stored token; App listens and signs the user out
 export const SESSION_EXPIRED_EVENT = "ficus:session-expired";
+
+// A call each role is always allowed to make. UNIVERSITY_ADMIN has none, so only its token's expiry is checked.
+const OWN_PATH: Partial<Record<AccountRole, string>> = {
+  SUPER_ADMIN: "/admin/master/districts",
+  STUDENT: "/student/me",
+  CYBER_CAFE: "/cyber-cafe/summary",
+};
+
+let sessionCheck: Promise<void> | null = null;
+
+// 401 = the token is not accepted. The live server answers 403 for that too, the same as for a missing permission,
+// so after a 403 the role's own call is tried: refused as well = the token is dead, otherwise the user stays signed in.
+function checkSession(status: number): Promise<void> {
+  const signOut = () => void window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+  const token = localStorage.getItem("authToken");
+  if (status === 401) signOut();
+  // No token = already signed out (another call got here first)
+  if (status !== 403 || !token) return Promise.resolve();
+  sessionCheck ??= (async () => {
+    const session = loadSession();
+    if (!session) return signOut();
+    const role = session.accountRole ?? (session.role === "student" ? "STUDENT" : session.role === "cyber-cafe" ? "CYBER_CAFE" : undefined);
+    const path = role && OWN_PATH[role];
+    if (!path) return;
+    const { status: own } = await send(path, { headers: { Authorization: `Bearer ${token}` } });
+    // Ignore the answer if someone signed in again meanwhile
+    if ((own === 401 || own === 403) && localStorage.getItem("authToken") === token) signOut();
+  })()
+    .catch(() => undefined) // unreachable server: not a reason to sign out
+    .finally(() => {
+      sessionCheck = null;
+    });
+  return sessionCheck;
+}
 
 // For endpoints that return a file (e.g. the consent letter) instead of JSON
 export async function requestBlob(path: string, auth: boolean | string = true): Promise<Blob> {
   const response = await send(path, { headers: bearer(auth) });
-  if (!response.ok) throw await toApiError(response);
+  if (!response.ok) {
+    if (auth === true) void checkSession(response.status);
+    throw await toApiError(response);
+  }
   return response.blob();
 }
 
