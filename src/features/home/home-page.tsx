@@ -11,7 +11,6 @@ import { useAsync } from "../../lib/use-async";
 import { BrandLogo } from "../../shared/components/brand-logo";
 import { ErrorState } from "../../shared/components/error-state";
 import { Skeleton } from "../../shared/components/skeleton";
-import { EmailNotice } from "../registration/email-notice";
 import { CAFE_FAQS, STUDENT_FAQS, type Faq } from "./home-content";
 import { loadCatalog, type CatalogCourse } from "./home-data";
 import "../../styles/home-page.css";
@@ -48,9 +47,6 @@ export function HomePage({ onRegister, onLogin, onCafeRegister, onCafeLogin }: H
   return (
     <div className="home">
       <Hero onRegister={onRegister} onLogin={onLogin} onCafeRegister={onCafeRegister} onCafeLogin={onCafeLogin} />
-      <div className="home-wrap home-notice">
-        <EmailNotice />
-      </div>
       <CoursesSection catalog={catalog} courses={courses} onRegister={onRegister} />
       <FeaturesSection />
       <PartnerBanner onCafeRegister={onCafeRegister} onCafeLogin={onCafeLogin} />

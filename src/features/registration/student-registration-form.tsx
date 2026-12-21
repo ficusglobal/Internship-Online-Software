@@ -676,8 +676,6 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
               </small>
             </div>
 
-            <EmailNotice compact forStudent={mode === "cyber-cafe"} />
-
             <div className="reg-field">
               <label htmlFor="reg-email">Email / ईमेल</label>
               <div className={`reg-input-wrap ${proofValid ? "has-status is-available" : ""}`}>
@@ -1214,7 +1212,13 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
           </>
         );
 
-        const bodies = [section(<ShieldCheck size={16} />, "Mobile and email / मोबाइल और ईमेल", verifyStepContent), detailsStep, academicStep, reviewStep, payStep];
+        const verifyStep = (
+          <>
+            <EmailNotice compact forStudent={mode === "cyber-cafe"} />
+            {section(<ShieldCheck size={16} />, "Mobile and email / मोबाइल और ईमेल", verifyStepContent)}
+          </>
+        );
+        const bodies = [verifyStep, detailsStep, academicStep, reviewStep, payStep];
 
         return (
           <Form

@@ -142,13 +142,6 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
   const options: Array<{ title: string; icon: LucideIcon; action?: () => void; text: string; soon?: boolean; openLabel?: string; todo?: boolean }> = [
     { title: "Acceptance letter", icon: FileText, action: onOpenLetter, text: letterTodo || "View and download your letter", openLabel: letterTodo ? "Complete now" : undefined, todo: Boolean(letterTodo) },
     {
-      title: "Certificate",
-      icon: Award,
-      action: certificateReady ? () => setCertificateOpen(true) : undefined,
-      text: certificateReady ? "View and download your certificate" : CERTIFICATE_ENABLED ? "Available after your internship is over" : "Your completion certificate will open here",
-      soon: !CERTIFICATE_ENABLED,
-    },
-    {
       title: "Attendance sheet",
       icon: CalendarCheck,
       action: readyLogs.length ? () => setAttendanceOpen(true) : logs === "error" ? () => setLogsKey((key) => key + 1) : undefined,
@@ -162,14 +155,22 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
       soon: false,
       openLabel: logs === "error" ? "Try again" : undefined,
     },
+    {
+      title: "Certificate",
+      icon: Award,
+      action: certificateReady ? () => setCertificateOpen(true) : undefined,
+      text: certificateReady ? "View and download your certificate" : CERTIFICATE_ENABLED ? "Available after your internship is over" : "Your completion certificate will open here",
+      soon: !CERTIFICATE_ENABLED,
+    },
   ];
 
-  // Where the student is: registered -> consent letter -> paid -> letter -> certificate
+  // Where the student is: registered -> consent letter -> paid -> letter -> attendance approved -> certificate
   const journey: JourneyStep[] = [
     { label: "Registered", hindi: "पंजीकृत", done: Boolean(student) },
     { label: "Consent letter", hindi: "सहमति पत्र", ...(status ? consentStep : { done: false }), todo: consentTodo },
     { label: "Payment", hindi: "भुगतान", done: paid, note: paid ? "Paid" : paymentTodo ? "Pay now" : undefined, tone: paid ? "ok" : "bad", todo: paymentTodo },
     { label: "Acceptance letter", hindi: "स्वीकृति पत्र", done: Boolean(status?.letter) },
+    { label: "Attendance", hindi: "उपस्थिति", done: readyLogs.length > 0 },
     { label: "Certificate", hindi: "प्रमाणपत्र", done: certificateReady },
   ];
   const current = journey.findIndex((step) => !step.done);

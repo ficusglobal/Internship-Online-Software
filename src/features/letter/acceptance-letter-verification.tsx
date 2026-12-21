@@ -250,10 +250,6 @@ export function AcceptanceLetterVerification({ code: rawCode, theme, setTheme }:
     { label: "Internship Domain", value: data.courseName, wide: true },
     { label: "Batch", value: data.batchName },
     { label: "Duration", value: durationText(data) },
-    { label: "Theory Hours", value: data.theoryDurationHours?.toString() },
-    { label: "Practical Hours", value: data.practicalDurationHours?.toString() },
-    { label: "Report Preparation Hours", value: data.reportPreparationHours?.toString() },
-    { label: "Total Hours", value: data.totalDurationHours?.toString() },
     { label: "Internship Status", value: data.internshipStatus && data.internshipStatus.charAt(0) + data.internshipStatus.slice(1).toLowerCase().replace(/_/g, " ") },
   ]);
   // What the printed letter shows (the public answer has no email, ids or payment data)

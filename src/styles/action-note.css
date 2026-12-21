@@ -201,10 +201,6 @@
   background: color-mix(in srgb, var(--note) 15%, var(--surface));
 }
 
-.home-notice {
-  padding-top: 32px;
-}
-
 .profile-photo-button.is-todo.is-todo {
   background: #be123c;
   color: #fff;
