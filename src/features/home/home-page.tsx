@@ -161,8 +161,8 @@ function Hero({ onRegister, onLogin, onCafeRegister, onCafeLogin }: HomePageProp
       text: "Choose your Purposed Course, register online and download an acceptance letter that any college can verify by QR code.",
       hindi: "कोर्स चुनें, पंजीकरण करें और मिनटों में स्वीकृति पत्र पाएं।",
       points: ["Acceptance letter with QR", "Well Trained Coordinator", "Certificate on completion", "Fully online"],
-      primary: { label: "Internship Registration", onClick: onRegister, onIntent: () => preload("registration") },
-      secondary: { label: "Internship Login", onClick: onLogin },
+      primary: { label: "Student Registration", onClick: onRegister, onIntent: () => preload("registration") },
+      secondary: { label: "Student Login", onClick: onLogin },
     },
     {
       key: "cafe",
