@@ -19,7 +19,7 @@ export const STUDENT_FAQS: Faq[] = [
   {
     question: "Which documents do I need?",
     answer:
-      "A consent letter signed by your college (PDF, JPG or PNG) is required before you can pay. A passport-size photo (JPG or PNG) is optional; it is resized automatically and printed on your acceptance letter. Keep your university registration number ready; the college roll number is optional.",
+      "A consent letter signed by your college is required before you can pay: a photo or PDF of it of any size (made smaller than 400 KB automatically). A passport-size photo of any size is optional; it is resized automatically and printed on your acceptance letter. Keep your university registration number ready; the college roll number is optional.",
   },
   {
     question: "How do I pay?",

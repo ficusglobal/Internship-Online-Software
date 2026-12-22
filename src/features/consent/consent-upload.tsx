@@ -1,7 +1,8 @@
 import { CheckCircle2, CircleAlert, Clock, Eye, FileUp, LoaderCircle, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { consentApi, type ConsentSummary } from "../../lib/auth-api";
-import { CONSENT_ACCEPT, CONSENT_MAX_KB, checkConsentFile, openFile } from "../../lib/consent";
+import { CONSENT_ACCEPT, CONSENT_MAX_KB, openFile, prepareConsentFile } from "../../lib/consent";
+import { formatFileSize } from "../../lib/image-shrink";
 import { toast } from "../../shared/components/toast";
 import { Skeleton } from "../../shared/components/skeleton";
 import { Button } from "../../shared/components/ui";
@@ -22,7 +23,12 @@ export function ConsentUpload({ registrationId, authToken, onChange }: ConsentUp
   const [loadError, setLoadError] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState("");
-  const [busy, setBusy] = useState<"" | "uploading" | "opening">("");
+  const [busy, setBusy] = useState<"" | "preparing" | "uploading" | "opening">("");
+  // "5.2 MB → 310 KB", when a photo of the letter was made smaller before the upload
+  // "PDF" or "Photo" and "3.2 MB → 310 KB" when the chosen file was made smaller
+  const [resized, setResized] = useState<{ kind: "PDF" | "Photo"; sizes: string } | null>(null);
+  // Only the last chosen file counts (a big photo may still be preparing when another one is chosen)
+  const chooseId = useRef(0);
   const [reloadKey, setReloadKey] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const onChangeRef = useRef(onChange);
@@ -46,17 +52,31 @@ export function ConsentUpload({ registrationId, authToken, onChange }: ConsentUp
     };
   }, [registrationId, authToken, reloadKey]);
 
+  // A chosen photo or PDF of any size is made smaller first when needed (see lib/consent.ts)
   const choose = async (next: File | undefined) => {
+    const id = ++chooseId.current;
     setFile(null);
     setFileError("");
+    setResized(null);
     if (!next) return;
-    const problem = await checkConsentFile(next);
-    if (problem) {
-      setFileError(problem);
+    setBusy("preparing");
+    try {
+      const prepared = await prepareConsentFile(next);
+      if (id !== chooseId.current) return;
+      setFile(prepared);
+      if (prepared !== next) {
+        setResized({
+          kind: prepared.type === "application/pdf" ? "PDF" : "Photo",
+          sizes: `${formatFileSize(next.size)} → ${formatFileSize(prepared.size)}`,
+        });
+      }
+    } catch (error) {
+      if (id !== chooseId.current) return;
+      setFileError(error instanceof Error ? error.message : "This file cannot be uploaded.");
       if (inputRef.current) inputRef.current.value = "";
-      return;
+    } finally {
+      if (id === chooseId.current) setBusy("");
     }
-    setFile(next);
   };
 
   const upload = async () => {
@@ -68,6 +88,7 @@ export function ConsentUpload({ registrationId, authToken, onChange }: ConsentUp
       setSummary(result);
       onChange?.(result);
       setFile(null);
+      setResized(null);
       if (inputRef.current) inputRef.current.value = "";
       toast.success("Consent letter uploaded. / सहमति पत्र अपलोड हो गया।");
     } catch (error) {
@@ -167,12 +188,24 @@ export function ConsentUpload({ registrationId, authToken, onChange }: ConsentUp
             />
           </label>
           <small className="consent-hint action-note">
-            PDF, JPG or PNG, up to {CONSENT_MAX_KB} KB. / PDF, JPG या PNG, अधिकतम {CONSENT_MAX_KB} KB।
+            A photo or PDF of the letter, any size: it is made smaller than {CONSENT_MAX_KB} KB automatically. /
+            पत्र की फोटो या PDF, किसी भी साइज़ की: यह अपने आप {CONSENT_MAX_KB} KB से छोटी कर दी जाएगी।
           </small>
+          {busy === "preparing" && (
+            <small className="consent-preparing" role="status">
+              <LoaderCircle className="spin" size={14} /> Preparing file… / फ़ाइल तैयार हो रही है…
+            </small>
+          )}
+          {resized && busy !== "preparing" && (
+            <small className="consent-resized" role="status">
+              {resized.kind === "PDF" ? "PDF made smaller" : "Photo resized"}: {resized.sizes}. Ready to upload. /{" "}
+              {resized.kind === "PDF" ? "PDF छोटी की गई" : "फोटो छोटी की गई"}, अब अपलोड करें।
+            </small>
+          )}
           {fileError && <small className="field-error">{fileError}</small>}
           <Button type="button" className="action-button" disabled={!file || busy !== ""} onClick={() => void upload()}>
-            {busy === "uploading" ? <LoaderCircle className="spin" size={16} /> : <FileUp size={16} />}
-            {busy === "uploading" ? "Uploading…" : "Upload / अपलोड करें"}
+            {busy === "uploading" || busy === "preparing" ? <LoaderCircle className="spin" size={16} /> : <FileUp size={16} />}
+            {busy === "uploading" ? "Uploading…" : busy === "preparing" ? "Preparing… / तैयार हो रहा है…" : "Upload / अपलोड करें"}
           </Button>
         </div>
       )}

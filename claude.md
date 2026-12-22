@@ -30,7 +30,7 @@ cyber-cafe assisted registration, acceptance letters with QR verification, and a
   `mode="self" | "cyber-cafe"`. Calls `onComplete(response, message, snapshot)`. `email-otp.tsx` (same folder) is the code box;
   it takes an `api` prop (`registrationEmailApi` before registration, default `emailVerificationApi` for an existing account).
 - `src/features/consent/consent-upload.tsx` — consent letter status/upload/view, used by the form (step 5) and the letter page.
-  `lib/consent.ts` mirrors the backend file rules (PDF/JPG/PNG by magic bytes, ≤ 5 MB) and `consentReady()`.
+  `lib/consent.ts` has `prepareConsentFile()` (see "Consent letter of any size" below) and `consentReady()`.
 - `src/features/cyber-cafe/cyber-cafe-workspace.tsx` — signed-in cafe registers students, then sees/downloads that student's letter.
 - `src/features/letter/acceptance-letter.tsx` — acceptance letter page (preview + Download + details sidebar), used by students and cafes.
 - `src/features/letter/acceptance-letter-document.tsx` — the printable A4 letter (794×1123px) incl. verification QR.
@@ -189,7 +189,7 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
 - Cafe routes: `/cyber-cafe/students[/:studentId]`, `/cyber-cafe/internship-registration`. Admin: `/admin/cafes[/:cafeId]`.
 - Student details are one field per pill (`DetailPills`); tables have one detail per column. `PAGE_SIZES` = 10, 50, 100, 200, 500 (default 10); every table row is exactly 60px (`app-shell.css`, long values are cut with an ellipsis).
 - Login pages link to their sign-up (student ↔ register, cafe ↔ cafe register).
-- **Photo** (optional, API guide "Student photo"): `features/photo/photo-upload.tsx` (registration step 5 "1 · Photo", and the letter page card) resizes in the browser (`lib/photo.ts`: JPG/PNG, ≥100×100, ≤500 KB) then `POST /student/registrations/{id}/photo`. The image needs the token, so it is loaded as a blob (`lib/use-photo-url.ts`, `shared/components/student-photo.tsx`). Not on the acceptance letter. Shown on student home, admin student profile, student tables (Photo column) and the public verify page (`photoUrl` is public there).
+- **Photo** (optional, API guide "Student photo"): `features/photo/photo-upload.tsx` (registration step 5 "1 · Photo", and the letter page card) resizes in the browser (`lib/photo.ts`) then `POST /student/registrations/{id}/photo`. The image needs the token, so it is loaded as a blob (`lib/use-photo-url.ts`, `shared/components/student-photo.tsx`). Not on the acceptance letter. Shown on student home, admin student profile, student tables (Photo column) and the public verify page (`photoUrl` is public there).
 - Public pages have no contact strip; contact details (training@ficusglobal.com) are in the home page footer. Printed certificates keep their own email.
 - Sign-in screens (student / cafe / admin) use `features/auth/login-hero.tsx` + `styles/login-screen.css` (classes `login-screen`, `login-hero`, `signin-panel`; the old `.auth-page` rules are not used there).
 - Logo: `shared/components/brand-logo.tsx` (globe + wordmark like the letter) is used in the site header, admin/cafe shell, student home, letter page and verify page. Student home (`features/student/student-home.tsx`) has a hero with the profile picture (`profile-photo.tsx`, same photo as the letter), progress steps and quick-action cards.
@@ -263,3 +263,17 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
   home course cards (hours only), registration batch dropdown (name only, no "Batch dates" line), `PaymentSummary` (no Duration row),
   letter page payment card, QR verify page (Duration = days, else hidden). Kept: admin screens, the printed attendance sheet
   (Internship start/end date fields) and the certificate (switched off).
+- **Photo of any size (22 Dec 2026)**: the photo box accepts any image the browser can open (`PHOTO_ACCEPT = "image/*"`: JPG, PNG, WebP,
+  HEIC where supported) of any file size. `preparePhoto` always uploads a JPEG under 400 KB: at most 800 px on the long side (halved step
+  by step for big photos, smoothing "high", white behind transparency), quality 0.85 → 0.45, then smaller in 0.8× steps down to 400 px;
+  ≥ 100 × 100 px is still required. Hint: "Any photo size: it is resized to under 400 KB automatically." The card says "Preparing photo…"
+  then "Uploading…", and afterwards "Photo resized: 11.4 MB → 73 KB" (green). The student home camera button uses the same function.
+- **Consent letter of any size (22 Dec 2026)**: the resize code is shared in `lib/image-shrink.ts` (`loadImage`, `shrinkImage`, `formatFileSize`),
+  used by `lib/photo.ts` and `lib/consent.ts`. `prepareConsentFile` (file box `.pdf,application/pdf,image/*`): a PDF ≤ 400 KB or a JPG/PNG ≤ 400 KB
+  is uploaded untouched; any other picture becomes `consent-letter.jpg` under 400 KB (2000 px long side, then down to 1000 px). A PDF over
+  400 KB becomes `consent-letter.pdf` under 400 KB (`lib/pdf-shrink.ts`, 22 Dec 2026): pdf.js (`pdfjs-dist`, legacy build, loaded only then,
+  with its worker via `?url`) draws every page, each page is saved as a JPEG (long side 1600 → 850 px, quality 0.8 → 0.4) and jspdf writes a new
+  PDF with the same page sizes (text is no longer selectable). Refused with a message: password-protected, unreadable, more than
+  `CONSENT_MAX_PAGES` (10) pages, or still too large. pdf.js 6: no `isEvalSupported`; clean up with `loadingTask.destroy()`.
+  Choosing a file shows "Preparing file…", then "Photo resized: 11.4 MB → 252 KB. Ready to upload." (or "PDF made smaller: …") and turns
+  on Upload. Hint: "A photo or PDF of the letter, any size: it is made smaller than 400 KB automatically." The FAQ says the same.

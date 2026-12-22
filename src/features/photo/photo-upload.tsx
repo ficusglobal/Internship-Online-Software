@@ -1,6 +1,7 @@
 import { Camera, CheckCircle2, LoaderCircle, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { photoApi, type PhotoStatus } from "../../lib/auth-api";
+import { formatFileSize } from "../../lib/image-shrink";
 import { PHOTO_ACCEPT, PHOTO_MAX_KB, preparePhoto } from "../../lib/photo";
 import { Skeleton } from "../../shared/components/skeleton";
 import { StudentPhoto } from "../../shared/components/student-photo";
@@ -20,7 +21,11 @@ export function PhotoUpload({ registrationId, authToken, onChange }: PhotoUpload
   const [status, setStatus] = useState<PhotoStatus | null>(null);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  // What the busy photo is doing: made smaller in the browser first, then uploaded
+  const [phase, setPhase] = useState<"" | "preparing" | "uploading">("");
+  const busy = phase !== "";
+  // "Resized from 4.2 MB to 180 KB", when the photo was made smaller
+  const [resized, setResized] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   // Shows the chosen photo straight away, before and after the upload
   const [preview, setPreview] = useState("");
@@ -54,10 +59,13 @@ export function PhotoUpload({ registrationId, authToken, onChange }: PhotoUpload
   const choose = async (file: File | undefined) => {
     if (!file) return;
     setError("");
-    setBusy(true);
+    setResized("");
+    setPhase("preparing");
     try {
       const prepared = await preparePhoto(file);
+      setPhase("uploading");
       const result = await photoApi.upload(registrationId, prepared, authToken);
+      if (prepared.size < file.size) setResized(`${formatFileSize(file.size)} → ${formatFileSize(prepared.size)}`);
       setPreview(URL.createObjectURL(prepared));
       setStatus(result);
       onChangeRef.current?.(result);
@@ -67,7 +75,7 @@ export function PhotoUpload({ registrationId, authToken, onChange }: PhotoUpload
       setError(message);
       toast.error(message);
     } finally {
-      setBusy(false);
+      setPhase("");
       if (inputRef.current) inputRef.current.value = "";
     }
   };
@@ -124,12 +132,19 @@ export function PhotoUpload({ registrationId, authToken, onChange }: PhotoUpload
               <input ref={inputRef} type="file" accept={PHOTO_ACCEPT} disabled={busy} onChange={(event) => void choose(event.target.files?.[0])} />
             </label>
             <small className="consent-hint action-note">
-              JPG or PNG, up to {PHOTO_MAX_KB} KB. / JPG या PNG, अधिकतम {PHOTO_MAX_KB} KB।
+              Any photo size: it is resized to under {PHOTO_MAX_KB} KB automatically. / किसी भी साइज़ की फोटो चुनें, यह अपने
+              आप {PHOTO_MAX_KB} KB से कम कर दी जाएगी।
             </small>
             {busy && (
               <span className="photo-box-state" role="status">
-                <LoaderCircle className="spin" size={16} /> Uploading… / अपलोड हो रहा है…
+                <LoaderCircle className="spin" size={16} />{" "}
+                {phase === "preparing" ? "Preparing photo… / फोटो तैयार हो रही है…" : "Uploading… / अपलोड हो रहा है…"}
               </span>
+            )}
+            {!busy && resized && (
+              <small className="photo-box-resized" role="status">
+                Photo resized: {resized} / फोटो छोटी की गई
+              </small>
             )}
           </>
         ) : (

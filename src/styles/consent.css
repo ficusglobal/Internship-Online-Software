@@ -192,3 +192,21 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* Under the file box while a photo of the letter is made smaller, and how much smaller it became */
+.consent-preparing {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.consent-resized {
+  color: #15803d;
+  font-size: 0.8rem;
+}
+
+[data-theme="dark"] .consent-resized {
+  color: #4ade80;
+}
