@@ -22,12 +22,6 @@ interface HomePageProps {
   onCafeLogin: () => void;
 }
 
-const formatDate = (value?: string) => {
-  if (!value) return "";
-  const [year, month, day] = value.slice(0, 10).split("-");
-  return year && month && day ? `${day}-${month}-${year}` : "";
-};
-
 // The home page: banner (students and cyber cafes as sliding tabs), the course list, features, the cyber cafe partner banner and FAQs.
 // The navigation bar is rendered by the caller (it is shared with the other public pages).
 export function HomePage({ onRegister, onLogin, onCafeRegister, onCafeLogin }: HomePageProps) {
@@ -324,20 +318,13 @@ function CoursesSection({ catalog, courses, onRegister }: { catalog: { loading: 
                   <p>{course.description || "Hands-on training with a certificate and an acceptance letter once your payment is confirmed."}</p>
                 </div>
                 <div className="home-course-foot">
-                  {(course.hours || course.nextStart) && (
+                  {course.hours ? (
                     <ul className="home-course-facts">
-                      {course.hours ? (
-                        <li>
-                          <Clock size={14} /> {course.hours} hours
-                        </li>
-                      ) : null}
-                      {course.nextStart ? (
-                        <li>
-                          <CalendarCheck size={14} /> Starts {formatDate(course.nextStart)}
-                        </li>
-                      ) : null}
+                      <li>
+                        <Clock size={14} /> {course.hours} hours
+                      </li>
                     </ul>
-                  )}
+                  ) : null}
                   <button type="button" className="home-btn is-primary action-button" onClick={onRegister} onPointerEnter={() => preload("registration")} onFocus={() => preload("registration")}>
                     Enroll now <ArrowRight size={15} />
                   </button>

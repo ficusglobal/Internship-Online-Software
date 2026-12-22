@@ -161,11 +161,6 @@ const validate = (values: RegistrationValues) => {
 const mobileDigits = (raw: string) => raw.trim().replace(/^\+91/, "").replace(/\D/g, "").slice(0, 10);
 const digitsOnly = (raw: string, max = 20) => raw.replace(/\D/g, "").slice(0, max);
 
-const formatDate = (value?: string) => {
-  if (!value) return "Date not specified";
-  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${value.slice(0, 10)}T00:00:00`));
-};
-
 const formatFee = (fee?: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(fee ?? 0));
 
@@ -924,7 +919,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                     }}
                     onBlur={() => setFieldTouched("batchId", true)}
                     disabled={!values.courseId || options.batchesLoading || !options.batches.length}
-                    options={options.batches.map((item) => ({ value: String(item.id), label: `${item.batchName} · ${formatDate(item.startDate)}` }))}
+                    options={options.batches.map((item) => ({ value: String(item.id), label: item.batchName }))}
                     placeholder={
                       options.batchesLoading
                         ? "Loading batches…"
@@ -937,14 +932,6 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                   />
                   {options.batchError ? <small className="field-error">{options.batchError}</small> : message("batchId")}
                 </div>
-                {selectedBatch && (
-                  <div className="reg-note" role="status">
-                    <span>Batch dates / बैच की तारीख</span>
-                    <b>
-                      {formatDate(selectedBatch.startDate)} – {formatDate(selectedBatch.endDate)}
-                    </b>
-                  </div>
-                )}
               </>,
             )}
           </>
@@ -1196,7 +1183,6 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                   college={selectedCollege?.name}
                   course={selectedCourse?.name}
                   batch={selectedBatch?.batchName}
-                  period={selectedBatch ? `${formatDate(selectedBatch.startDate)} – ${formatDate(selectedBatch.endDate)}` : undefined}
                   amount={selectedBatch ? fee : undefined}
                   paymentId={payment?.paymentId}
                 />

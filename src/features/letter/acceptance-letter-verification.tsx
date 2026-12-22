@@ -52,14 +52,9 @@ export const departmentName = (department?: string) => {
   return full ? `${full} (${department})` : department;
 };
 
-// "01-12-2026 to 30-12-2026 (30 days)"
+// "30 days": the batch's start and end dates are not shown on public pages
 export function durationText(data: LetterVerification): string | undefined {
-  const from = formatDate(data.startDate);
-  const to = formatDate(data.endDate);
-  const period = from && to ? `${from} to ${to}` : from ?? to;
-  const days = data.durationDays ? `${data.durationDays} days` : "";
-  const text = [period, days && (period ? `(${days})` : days)].filter(Boolean).join(" ");
-  return text || undefined;
+  return data.durationDays ? `${data.durationDays} days` : undefined;
 }
 
 // The response leaves empty fields out, so a row is shown only when it has a value

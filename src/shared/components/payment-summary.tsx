@@ -11,7 +11,6 @@ export interface PaymentSummaryProps {
   course?: string;
   batch?: string;
   // "26 Oct 2026 – 30 Oct 2026"
-  period?: string;
   // Unknown until the batch is loaded (the amount is then shown by Razorpay Checkout)
   amount?: number;
   // Set once the payment is confirmed
@@ -31,14 +30,13 @@ const rupees = (amount: number) =>
 
 // The payment page of the registration: who is paying, for which course, and how much.
 // Laptop: details in two columns beside the amount; tablet and phone: one column, the amount on its own card.
-export function PaymentSummary({ name, registrationNumber, email, mobile, college, course, batch, period, amount, paymentId }: PaymentSummaryProps) {
+export function PaymentSummary({ name, registrationNumber, email, mobile, college, course, batch, amount, paymentId }: PaymentSummaryProps) {
   const rows: Array<[string, string | undefined]> = [
     ["Email", email],
     ["Mobile", mobile ? `+91 ${mobile}` : undefined],
     ["College", college],
     [COURSE_LABEL, course],
     ["Batch", batch],
-    ["Duration", period],
   ];
   return (
     <div className="pay-wrap">

@@ -161,8 +161,8 @@ export function AcceptanceLetter({
   const cancelled = details?.registrationStatus === "CANCELLED";
   const needsPayment = Boolean(registrationId) && !paid && !cancelled;
 
-  // /student/me has no fee, so the amount (and dates) shown on the payment card come from the batch in the master data
-  const [batchInfo, setBatchInfo] = useState<{ fee: number; period: string } | null>(null);
+  // /student/me has no fee, so the amount shown on the payment card comes from the batch in the master data
+  const [batchInfo, setBatchInfo] = useState<{ fee: number } | null>(null);
   const courseNameForFee = details?.courseName;
   const batchNameForFee = details?.batchName;
   const feeKnown = details?.fee != null;
@@ -175,8 +175,7 @@ export function AcceptanceLetter({
         if (!course) return;
         const batch = (await masterDataApi.batches(course.id)).find((item) => item.batchName === batchNameForFee);
         if (!batch || !active) return;
-        const day = (value?: string) => (value ? new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
-        setBatchInfo({ fee: Number(batch.fee), period: batch.startDate && batch.endDate ? `${day(batch.startDate)} – ${day(batch.endDate)}` : "" });
+        setBatchInfo({ fee: Number(batch.fee) });
       } catch {
         // The card still shows the student; the amount is shown by Razorpay Checkout
       }
@@ -362,7 +361,6 @@ export function AcceptanceLetter({
                 college={details?.collegeName}
                 course={details?.courseName}
                 batch={details?.batchName}
-                period={batchInfo?.period}
                 amount={payFee}
               />
               {!consentReady(consent) && (

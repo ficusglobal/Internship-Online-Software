@@ -126,7 +126,7 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
 - If `/student/me` fails, the page falls back to the registration snapshot (when available).
 
 ### QR verification
-- The page shows TRUE/FALSE and the student's card: enrollment no. (`internshipRegistrationNumber`), department name, photo placeholder (no photo API), university, college, roll no., reg. no., name, father's name, internship domain, major subject, duration (no theory / practical / report / total hours). Every detail is one pill (`shared/components/detail-pills.tsx`).
+- The page shows TRUE/FALSE and the student's card: enrollment no. (`internshipRegistrationNumber`), department name, photo placeholder (no photo API), university, college, roll no., reg. no., name, father's name, internship domain, major subject, duration as a number of days only (no batch start / end dates, no theory / practical / report / total hours). Every detail is one pill (`shared/components/detail-pills.tsx`).
 - QR encodes `${origin}/student/verify/acceptance-letter/<studentId>` (the old `/student/acceptance-letter/<studentId>` redirects there; without an id the page asks for one) (`studentId` = `StudentDetails.id`, falling back to `userId`).
 - Page calls the public `GET /public/acceptance-letters/verify/{studentId}` (no login; unknown id → 404 "This QR code is not valid" → FALSE). Fields are read tolerantly in `toCard()` (acceptance-letter-verification.tsx) — confirm the real response names. (Old behaviour below used `/student/{id}`.)
 - Legacy: `GET {API_BASE_URL}/student/{studentId}`.
@@ -259,3 +259,7 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
   R. L. S. R. M. D. College, Shivajinagar (id 80, code `RLSRMDC`) = ₹899. Used by the registration's last step (Convenience fee, "Pay ₹…")
   and the letter page's "Complete payment" card (cafes use the same screens). Display only: Razorpay charges the backend's order
   (`payableAmount`, the batch fee), so the backend must charge ₹899 for this college too.
+- **No batch dates (22 Dec 2026)**: public pages, the student flow and the cyber cafe flow never show a batch's start or end date:
+  home course cards (hours only), registration batch dropdown (name only, no "Batch dates" line), `PaymentSummary` (no Duration row),
+  letter page payment card, QR verify page (Duration = days, else hidden). Kept: admin screens, the printed attendance sheet
+  (Internship start/end date fields) and the certificate (switched off).
