@@ -13,6 +13,10 @@ import {
 } from "../../lib/auth-api";
 
 
+// Options offered in the Degree and Semester dropdowns (the API lists UG and PG, semesters 1-8)
+const DEGREE_OPTIONS = ["UG"];
+const SEMESTER_OPTIONS = [5, 7];
+
 const messageOf = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 
 // Every list the registration form offers, loaded from the public master-data API. The lists that depend on a
@@ -64,7 +68,7 @@ export function useRegistrationOptions() {
       setUniversities(u);
       setDistricts(d);
       setCourses(c);
-      setDegrees(deg);
+      setDegrees(deg.filter((item) => DEGREE_OPTIONS.includes(item.code)));
       // Newest session first; inactive ones are not offered
       setSessions(s.filter((item) => item.isActive !== false).reverse());
       setSubjects(m.filter((item) => item.isActive !== false));
@@ -139,7 +143,7 @@ export function useRegistrationOptions() {
       const [nextDepartments, nextSemesters] = await Promise.all([masterDataApi.departments(degree), masterDataApi.semesters(degree)]);
       if (requestId !== degreeRequest.current) return;
       setDepartments(nextDepartments);
-      setSemesters(nextSemesters);
+      setSemesters(nextSemesters.filter((item) => SEMESTER_OPTIONS.includes(item)));
     } catch (err) {
       if (requestId === degreeRequest.current) setDegreeError(messageOf(err, "Unable to load departments and semesters."));
     } finally {
