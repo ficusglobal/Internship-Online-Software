@@ -359,12 +359,19 @@ function FeaturesSection() {
       <div className="home-wrap">
         <SectionHead eyebrow="We Provide" title={<>Everything you need, <em>nothing you don't</em></>} text="From registration to your acceptance letter, every step happens online." />
         <div className="home-features">
+          
+
+
+          <Feature icon={<QrCode size={22} />} title="Acceptance letter with QR" text="Issued as soon as you are enrolled. Any college can scan the QR code to confirm it is genuine." />
+          <Feature icon={<FileCheck2 size={22} />} title="Consent letter and photo" text="Upload your signed consent letter and a passport-size photo. Rejected? You see the reason and upload again." />
+          <Feature icon={<MessageCircle size={22} />} title="WhatsApp batch group" text="Your batch group link is on your letter page and in your email once you have paid." />
+          <Feature icon={<UserCheck size={22} />} title="Certificate on completion" text="When the internship is over, download your completion certificate from your student home." />
           <article className="home-feature is-wide">
             <span className="home-feature-icon">
               <CalendarCheck size={22} />
             </span>
             <h3>
-              Attendance management <span className="home-soon">Coming soon</span>
+              Attendance management 
             </h3>
             <p>Daily attendance for every batch, in one place for students, colleges and administrators.</p>
             <ul>
@@ -373,37 +380,6 @@ function FeaturesSection() {
               <li>Simple reports for colleges</li>
             </ul>
           </article>
-
-          <article className="home-feature is-wide is-pay">
-            <span className="home-feature-icon">
-              <CreditCard size={22} />
-            </span>
-            <h3>Razorpay Checkout</h3>
-            <p>Pay the convenience fee on Razorpay's secure checkout, in the last step of your registration.</p>
-            <ul className="home-methods">
-              <li>
-                <Smartphone size={16} /> UPI
-              </li>
-              <li>
-                <CreditCard size={16} /> Debit card
-              </li>
-              <li>
-                <CreditCard size={16} /> Credit card
-              </li>
-              <li>
-                <Landmark size={16} /> Net banking
-              </li>
-              <li>
-                <Wallet size={16} /> Wallets
-              </li>
-            </ul>
-            <small>The methods you see depend on your bank and Razorpay's settings. Paid, but the tab closed? Refresh — it is confirmed automatically.</small>
-          </article>
-
-          <Feature icon={<QrCode size={22} />} title="Acceptance letter with QR" text="Issued as soon as you are enrolled. Any college can scan the QR code to confirm it is genuine." />
-          <Feature icon={<FileCheck2 size={22} />} title="Consent letter and photo" text="Upload your signed consent letter and a passport-size photo. Rejected? You see the reason and upload again." />
-          <Feature icon={<MessageCircle size={22} />} title="WhatsApp batch group" text="Your batch group link is on your letter page and in your email once you have paid." />
-          <Feature icon={<UserCheck size={22} />} title="Certificate on completion" text="When the internship is over, download your completion certificate from your student home." />
         </div>
       </div>
     </section>

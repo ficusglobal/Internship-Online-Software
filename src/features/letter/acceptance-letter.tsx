@@ -19,6 +19,7 @@ import { PaymentCancelledError } from "../../lib/payment";
 import { checkoutRegistration, confirmRegistrationPayment, describePayment } from "../../lib/registration-payment";
 import { formatCurrency } from "../../lib/utils";
 import { PaymentSummary } from "../../shared/components/payment-summary";
+import { displayFee } from "../../lib/college-fee";
 import { ConsentUpload } from "../consent/consent-upload";
 import { PhotoUpload } from "../photo/photo-upload";
 import { EmailOtp } from "../registration/email-otp";
@@ -184,7 +185,8 @@ export function AcceptanceLetter({
       active = false;
     };
   }, [needsPayment, feeKnown, courseNameForFee, batchNameForFee]);
-  const payFee = details?.fee ?? batchInfo?.fee;
+  // Some colleges pay a fixed fee instead of the batch fee (lib/college-fee.ts)
+  const payFee = displayFee(details?.fee ?? batchInfo?.fee, { code: details?.collegeCode, name: details?.collegeName });
 
   // Pays the registration from this page (used when the student left the form before paying)
   const payNow = async () => {

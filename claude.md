@@ -255,3 +255,7 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
   `styles/date-time-field.css`); never use `<input type="date|time|datetime-local">` directly. Same value formats, `min` / `max`, typing still works;
   the panel is a layer on `document.body` (bottom sheet on phones). `onValueChange(value, incomplete)`, `clearable={false}` for a needed date,
   `defaultTime` = the time a picked day gets in a date-and-time box.
+- **College fee (22 Dec 2026)**: `lib/college-fee.ts` (`displayFee`) shows a fixed fee for some colleges instead of the batch fee:
+  R. L. S. R. M. D. College, Shivajinagar (id 80, code `RLSRMDC`) = ₹899. Used by the registration's last step (Convenience fee, "Pay ₹…")
+  and the letter page's "Complete payment" card (cafes use the same screens). Display only: Razorpay charges the backend's order
+  (`payableAmount`, the batch fee), so the backend must charge ₹899 for this college too.

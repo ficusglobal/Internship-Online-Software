@@ -17,6 +17,7 @@ import { checkoutRegistration, confirmRegistrationPayment, describePayment, type
 import { confirmAction } from "../../shared/components/confirm-dialog";
 import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { PaymentSummary } from "../../shared/components/payment-summary";
+import { displayFee } from "../../lib/college-fee";
 import { Skeleton } from "../../shared/components/skeleton";
 import { toast } from "../../shared/components/toast";
 import { Input, PasswordInput } from "../../shared/components/ui";
@@ -310,9 +311,11 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
         const selectedSubject = options.subjects.find((item) => String(item.id) === values.majorSubjectId);
         // What is shown and stored for the department: its label, or the typed name for "Others"
         const departmentName = isOthersDepartment(values.department) ? values.departmentOther.trim() : selectedDepartment?.label ?? values.department;
-        const fee = Number(selectedBatch?.fee ?? 0);
+        const batchFee = Number(selectedBatch?.fee ?? 0);
         // Only a batch known to be free skips the payment; an unknown fee is charged as the backend's order says
-        const freeBatch = selectedBatch !== undefined && fee === 0;
+        const freeBatch = selectedBatch !== undefined && batchFee === 0;
+        // The fee shown: some colleges pay a fixed fee instead of the batch fee (lib/college-fee.ts)
+        const fee = freeBatch ? 0 : displayFee(batchFee, { id: values.collegeId, code: selectedCollege?.code, name: selectedCollege?.name }) ?? batchFee;
         const locked = Boolean(session);
 
         // The errors of the current values, computed here (not by Formik, whose validation can run on the values from just
