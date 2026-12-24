@@ -256,9 +256,9 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
   the panel is a layer on `document.body` (bottom sheet on phones). `onValueChange(value, incomplete)`, `clearable={false}` for a needed date,
   `defaultTime` = the time a picked day gets in a date-and-time box.
 - **College fee (22 Dec 2026)**: `lib/college-fee.ts` (`displayFee`) shows a fixed fee for some colleges instead of the batch fee:
-  R. L. S. R. M. D. College, Shivajinagar (id 80, code `RLSRMDC`) = ₹899. Used by the registration's last step (Convenience fee, "Pay ₹…")
+  R. L. S. R. M. D. College, Shivajinagar (id 80, code `RLSRMDC`) = ₹999. Used by the registration's last step (Convenience fee, "Pay ₹…")
   and the letter page's "Complete payment" card (cafes use the same screens). Display only: Razorpay charges the backend's order
-  (`payableAmount`, the batch fee), so the backend must charge ₹899 for this college too.
+  (`payableAmount`, the batch fee), so the backend must charge ₹999 for this college too.
 - **No batch dates (22 Dec 2026)**: public pages, the student flow and the cyber cafe flow never show a batch's start or end date:
   home course cards (hours only), registration batch dropdown (name only, no "Batch dates" line), `PaymentSummary` (no Duration row),
   letter page payment card, QR verify page (Duration = days, else hidden). Kept: admin screens, the printed attendance sheet

@@ -4,7 +4,7 @@
 // `name` is the college name in lower-case letters only, used when a screen has neither id nor code.
 const COLLEGE_FEES: { id: number; code: string; name: string; fee: number }[] = [
   // R. L. S. R. M. D. College, Shivajinagar, Samastipur
-  { id: 80, code: "RLSRMDC", name: "rlsrmdcollege", fee: 899 },
+  { id: 80, code: "RLSRMDC", name: "rlsrmdcollege", fee: 999 },
 ];
 
 export interface FeeCollege {
