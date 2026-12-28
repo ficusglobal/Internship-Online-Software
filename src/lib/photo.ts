@@ -1,11 +1,12 @@
 import { loadImage, shrinkImage } from "./image-shrink";
 
-// Student photo rules (API guide, "Student photo"): JPG or PNG by the file's content, at most 400 KB here (the backend allows 500 KB),
+// Student photo rules (API guide, "Student photo"): JPG or PNG by the file's content, at most 500 KB (set on the server),
 // at least 100 x 100 px. The student may pick any photo of any size, in any format the browser can open (JPG, PNG, WebP, and HEIC
 // where the browser supports it): it is resized in the browser (lib/image-shrink.ts) and always uploaded as a JPEG under PHOTO_MAX_KB.
 export const PHOTO_ACCEPT = "image/*";
-export const PHOTO_MAX_KB = 400;
-export const PHOTO_MAX_BYTES = PHOTO_MAX_KB * 1024;
+export const PHOTO_MAX_KB = 500;
+// Counted as 1000 bytes a KB, so a photo fits whichever way the server counts
+export const PHOTO_MAX_BYTES = PHOTO_MAX_KB * 1000;
 export const PHOTO_MIN_PX = 100;
 
 // Checks the chosen file and returns a JPEG that satisfies the upload rules (resized, under PHOTO_MAX_KB).

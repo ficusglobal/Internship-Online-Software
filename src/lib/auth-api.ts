@@ -47,7 +47,11 @@ export interface StudentDetails {
   courseName?: string;
   batchName?: string;
   fee?: number;
+  // What the student pays: the college's special fee or the batch fee, fixed at registration
+  payableAmount?: number;
   paymentStatus?: string;
+  // UPI (online, Razorpay) or CASH
+  paymentMethod?: string;
   paymentId?: string;
   registrationDate?: string;
   universityCode?: string;
@@ -156,12 +160,13 @@ export interface AcceptanceLetter {
   photoUrl?: string;
 }
 
-// POST /auth/register/student. The email must have been verified first (see registrationEmailApi);
-// a cyber cafe registers a student by sending its own bearer token with this request.
+// POST /auth/register/student. When GET /public/config says emailVerificationRequired, the email must have been
+// verified first (see registrationEmailApi) and its token is sent; otherwise there is no token.
+// A cyber cafe registers a student by sending its own bearer token with this request.
 export interface StudentRegistrationPayload {
   fullName: string;
   email: string;
-  emailVerificationToken: string;
+  emailVerificationToken?: string;
   mobileNo: string;
   password: string;
   confirmPassword: string;
@@ -236,6 +241,21 @@ export interface MasterCollege {
   name: string;
   code?: string;
   city?: string;
+  state?: string;
+  university?: { id: number; name: string; code?: string };
+  district?: { id: number; name: string };
+  // One fee for every course and batch of this college; null / absent = the batch fee
+  specialFee?: number | null;
+}
+
+// "S. K. College, Thatiya (SKC)": the code tells apart colleges with similar names
+export const collegeLabel = (college: Pick<MasterCollege, "name" | "code">) =>
+  college.code ? `${college.name} (${college.code})` : college.name;
+
+// GET /public/config
+export interface PublicConfig {
+  // false = registration has no email code step and sends no emailVerificationToken
+  emailVerificationRequired: boolean;
 }
 
 export interface InternshipCourse {
@@ -327,6 +347,8 @@ function fallbackMessage(status: number): string {
   if (status === 401) return "Your session has expired. Please sign in again.";
   if (status === 403) return "You do not have permission to do this. Sign in with an account that has access.";
   if (status === 429) return "Too many requests. Please wait a moment and try again.";
+  // The web server in front of the API can refuse a big upload before the API answers (no JSON message then)
+  if (status === 413) return "The file is too large. Please choose a smaller file.";
   if (status >= 500) return "The server ran into a problem. Please try again in a moment.";
   return "Unable to complete your request. Please try again.";
 }
@@ -595,10 +617,11 @@ const consentPath = (registrationId: string) =>
 export const consentApi = {
   status: (registrationId: string, authToken?: string) =>
     request<ConsentSummary>(`${consentPath(registrationId)}/status`, undefined, authToken ?? true),
-  upload: (registrationId: string, file: File, authToken?: string) => {
+  // `approve` (SUPER_ADMIN uploading for the student) approves the new file in the same step
+  upload: (registrationId: string, file: File, authToken?: string, approve = false) => {
     const body = new FormData();
     body.append("file", file);
-    return request<ConsentSummary>(consentPath(registrationId), { method: "POST", body }, authToken ?? true);
+    return request<ConsentSummary>(`${consentPath(registrationId)}${approve ? "?approve=true" : ""}`, { method: "POST", body }, authToken ?? true);
   },
   download: (registrationId: string, authToken?: string) =>
     requestBlob(consentPath(registrationId), authToken ?? true),
@@ -657,6 +680,11 @@ export const masterDataApi = {
         `/public/master/colleges?universityId=${encodeURIComponent(universityId)}&districtId=${encodeURIComponent(districtId)}`,
       ),
     ),
+  // Matches the college name, code or town (dots and spaces are ignored)
+  searchColleges: (search: string) =>
+    cached(`colleges:search:${search.trim().toLowerCase()}`, () =>
+      request<MasterCollege[]>(`/public/master/colleges?search=${encodeURIComponent(search.trim())}`),
+    ),
   courses: () => cached("courses", () => request<InternshipCourse[]>("/public/master/courses")),
   degrees: () => cached("degrees", () => request<MasterDegree[]>("/public/master/degrees")),
   departments: (degree: string) =>
@@ -673,12 +701,24 @@ export const masterDataApi = {
     cached("majorSubjects", () => request<MasterMajorSubject[]>("/public/master/major-subjects")),
   // Only batches that can be joined right now. A batch opens, closes or fills up at any moment, so the registration
   // form reads the list with freshBatches.
-  batches: (courseId: number) =>
-    cached(`batches:${courseId}`, () =>
-      request<InternshipBatch[]>(`/public/master/batches?courseId=${encodeURIComponent(courseId)}`),
+  // With a college, each batch's `fee` is the fee for that college (its special fee, else the batch fee)
+  batches: (courseId: number, collegeId?: number) =>
+    cached(`batches:${courseId}:${collegeId ?? ""}`, () =>
+      request<InternshipBatch[]>(
+        `/public/master/batches?courseId=${encodeURIComponent(courseId)}${collegeId ? `&collegeId=${encodeURIComponent(collegeId)}` : ""}`,
+      ),
     ),
-  freshBatches: (courseId: number): Promise<InternshipBatch[]> => {
-    invalidate(`batches:${courseId}`);
-    return masterDataApi.batches(courseId);
+  freshBatches: (courseId: number, collegeId?: number): Promise<InternshipBatch[]> => {
+    invalidate(`batches:${courseId}:${collegeId ?? ""}`);
+    return masterDataApi.batches(courseId, collegeId);
   },
+  // Registration has an email code step only when this says so. An older backend has no such endpoint (404):
+  // it always needs the code.
+  config: () =>
+    cached("publicConfig", () =>
+      request<PublicConfig>("/public/config").catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 404) return { emailVerificationRequired: true };
+        throw error;
+      }),
+    ),
 };

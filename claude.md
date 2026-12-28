@@ -229,7 +229,7 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
 - Letter: the signature starts on the left margin, centred on the stamp's height; the filled-in details (`.fg-fill`) are black, like
   a black pen; the footer is three columns, each line with an icon: address + www.ficusglobal.com |
   info@ficusglobal.com + training@ficusglobal.com | +91-8051333007 (call) + +91-7654441009 (WhatsApp, the site's chat number).
-- **Changes 12 Dec 2026**: consent letter and photo uploads are limited to **400 KB** in the portal (`CONSENT_MAX_KB` in `lib/consent.ts`,
+- **Changes 12 Dec 2026**: consent letter and photo uploads are limited to **400 KB** (500 KB since 28 Dec 2026) in the portal (`CONSENT_MAX_KB` in `lib/consent.ts`,
   `PHOTO_MAX_KB` in `lib/photo.ts`; the backend allows more). The photo hint shows only the KB limit. Photo heading: "Upload Profile Image".
   Registration: step 2 is "Personal Details"; the college dropdown shows the college name only; the review page shows one value per row
   (University, College, Purposed Course, Batch, Degree, Department, Semester, …, no district). No payment status is shown to students
@@ -255,10 +255,7 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
   `styles/date-time-field.css`); never use `<input type="date|time|datetime-local">` directly. Same value formats, `min` / `max`, typing still works;
   the panel is a layer on `document.body` (bottom sheet on phones). `onValueChange(value, incomplete)`, `clearable={false}` for a needed date,
   `defaultTime` = the time a picked day gets in a date-and-time box.
-- **College fee (22 Dec 2026)**: `lib/college-fee.ts` (`displayFee`) shows a fixed fee for some colleges instead of the batch fee:
-  R. L. S. R. M. D. College, Shivajinagar (id 80, code `RLSRMDC`) = ₹999. Used by the registration's last step (Convenience fee, "Pay ₹…")
-  and the letter page's "Complete payment" card (cafes use the same screens). Display only: Razorpay charges the backend's order
-  (`payableAmount`, the batch fee), so the backend must charge ₹999 for this college too.
+- **College fee**: replaced on 28 Dec 2026 by the backend's `specialFee` (see below); `lib/college-fee.ts` was removed.
 - **No batch dates (22 Dec 2026)**: public pages, the student flow and the cyber cafe flow never show a batch's start or end date:
   home course cards (hours only), registration batch dropdown (name only, no "Batch dates" line), `PaymentSummary` (no Duration row),
   letter page payment card, QR verify page (Duration = days, else hidden). Kept: admin screens, the printed attendance sheet
@@ -277,3 +274,35 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
   `CONSENT_MAX_PAGES` (10) pages, or still too large. pdf.js 6: no `isEvalSupported`; clean up with `loadingTask.destroy()`.
   Choosing a file shows "Preparing file…", then "Photo resized: 11.4 MB → 252 KB. Ready to upload." (or "PDF made smaller: …") and turns
   on Upload. Hint: "A photo or PDF of the letter, any size: it is made smaller than 400 KB automatically." The FAQ says the same.
+- **API update 28 Dec 2026** ("FRONTEND_UPDATE_GUIDE"; built against `dev.internshipwale.com`, the live server does not have it yet):
+  - **Email OTP off by config**: `GET /public/config` → `{emailVerificationRequired}` (`masterDataApi.config()`, cached; 404 = true).
+    When false the form's first step is "Contact details" (no code box, the email is checked with `/auth/register/check`) and no
+    `emailVerificationToken` is sent. The OTP code is kept for when the flag is true. Cafe *account* sign-up always keeps its OTP.
+  - **College search**: the form has one College search (`/public/master/colleges?search=`, ≥ 2 letters, 300 ms debounce; options show
+    town · district · university code) instead of university + district + college. Batches are read per college
+    (`/public/master/batches?courseId=&collegeId=`): each batch's `fee` is that college's fee; reloaded when the college changes.
+    Colleges have `specialFee` (admin College form "College fee (₹)", `clearSpecialFee` when emptied).
+  - **Registration form**: no photo upload (students add it on the student home); password 8–72; the last step's fee is the chosen
+    batch's fee; the letter page's "Complete payment" fee is `payableAmount` (`/student/me`) or the college's batch fee.
+    Once create-order answers, both payment screens show its `amount` (`onOrder` of `checkoutRegistration`), which is what is charged.
+    "Already paid" answers refresh as paid. Uploads are limited to 500 KB (counted as 500,000 bytes); a 413 without a JSON
+    message reads "The file is too large…".
+  - **Login 429** (5 wrong passwords): the message is shown and the button is disabled with a countdown (`lockedUntil` in `auth.tsx`).
+  - **Cash** (`lib/payments-api.ts`): payment methods are only UPI and CASH.
+    Cafe: `GET /cyber-cafe/payments` (`cashAllowed, cashLimit, unsettledCash, remainingLimit, payments`), section "Cash payments"
+    (`cyber-cafe/cafe-cash.tsx`), "Accept cash" in the form's last step and on the student profile
+    (`POST /cyber-cafe/registrations/{id}/cash-payment {note}`; own unpaid students with a consent letter).
+    Admin: "Accept cash" on the student profile and in Late registration (`POST /admin/registrations/{id}/cash-payment
+    {receiptNumber?, paidDate?, note?}`, no amount); "Payments" section (`admin-payments.tsx`, `GET /admin/payments?…`, ≤ 2000 rows,
+    filters incl. collector type and the person `collectedBy`, totals worked out here, Cancel = `POST /admin/payments/{id}/cancel {reason}`, 409 once the letter is issued).
+    Cafe details: "Cash permission" (`PUT /admin/cyber-cafes/{id}/cash-permission {allowed, cashLimit}`, approved cafes only) and
+    "Settle cash" (`POST /admin/cyber-cafes/{id}/settle {paymentIds?, reference}`); the cafe list shows Cash / Cash limit / Cash held.
+  - **Late registration** (admin section, `admin-late-registration.tsx`): the registration form with `mode="admin"` →
+    `POST /admin/students/register` (+ optional `registrationDate`, default = the batch's last registration day). Only batches whose
+    registration is over are offered. The answer is the student's details (no token); then consent (admin upload, approved) and
+    cash or "Finish without payment".
+  - **Admin student profile**: "Email student" (`POST /admin/students/{id}/email {subject, message}`), consent "Upload new file"
+    (`POST /student/registrations/{id}/consent?approve=true`, also on the consent review page; Approve works for rejected letters),
+    payment card. Edit also changes email, college roll no. (`""` removes it) and registration date; the university registration
+    no. is read-only.
+  - The student home shows the WhatsApp group card once paid.

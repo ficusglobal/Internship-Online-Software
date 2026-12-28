@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, BookOpen, Building2, ExternalLink, Eye, FileCheck2, FileText, GraduationCap, LoaderCircle, Mail, MessageCircle, Pencil, Phone, Search, UserRound } from "lucide-react";
+import { ArrowLeft, Banknote, BookOpen, Building2, CreditCard, ExternalLink, Eye, FileCheck2, FileText, FileUp, GraduationCap, LoaderCircle, Mail, MessageCircle, Pencil, Phone, Search, Send, UserRound } from "lucide-react";
 import {
   acceptanceLetterApi,
   ApiError,
@@ -13,7 +13,12 @@ import {
   type StudentGroup,
 } from "../../lib/auth-api";
 import { adminApi, type StudentUpdateInput } from "../../lib/admin-api";
-import { openFile } from "../../lib/consent";
+import { consentReady, openFile } from "../../lib/consent";
+import { adminPaymentApi, cafePaymentApi, formatRupees, methodLabel, type CafeCashInfo } from "../../lib/payments-api";
+import { DateTimeField } from "../../shared/components/date-time-field";
+import { Modal } from "../../shared/components/modal";
+import { ConsentUpload } from "../consent/consent-upload";
+import "../../styles/cash.css";
 import { useAsync } from "../../lib/use-async";
 import { toast } from "../../shared/components/toast";
 import { ErrorState } from "../../shared/components/error-state";
@@ -73,7 +78,9 @@ const GENDERS: Record<string, string> = { MALE: "Male", FEMALE: "Female", OTHER:
 // `initialId` comes from the URL (/admin/students/:studentId); `onLookup` puts a new search in the URL,
 // so a lookup can be bookmarked, shared and reached with the back button. `onBack` returns to the list.
 // `canEdit` (SUPER_ADMIN) offers the Edit form.
-export function StudentsSection({ initialId = "", onLookup, onBack, showLookup = true, backLabel = "All students", canEdit = false }: { canEdit?: boolean; initialId?: string; onLookup?: (id: string) => void; onBack?: () => void; showLookup?: boolean; backLabel?: string }) {
+// `cashAs`: who may take a cash payment for an unpaid student here: "admin" (SUPER_ADMIN, with receipt number and date)
+// or "cafe" (the signed-in cyber cafe, its own students, when the admin allowed it cash).
+export function StudentsSection({ initialId = "", onLookup, onBack, showLookup = true, backLabel = "All students", canEdit = false, cashAs }: { canEdit?: boolean; initialId?: string; onLookup?: (id: string) => void; onBack?: () => void; showLookup?: boolean; backLabel?: string; cashAs?: "admin" | "cafe" }) {
   const [id, setId] = useState(initialId);
   const [busy, setBusy] = useState(false);
   // A "no such student" answer is a normal outcome (plain message); anything else is a failed request (retryable)
@@ -82,6 +89,16 @@ export function StudentsSection({ initialId = "", onLookup, onBack, showLookup =
   const [lastQuery, setLastQuery] = useState("");
   const [result, setResult] = useState<Lookup | null>(null);
   const [editing, setEditing] = useState(false);
+  const [dialog, setDialog] = useState<"" | "cash" | "email" | "consent">("");
+  // The cafe's cash permission (only read on the cafe's own student page)
+  const [cafeCash, setCafeCash] = useState<CafeCashInfo | null>(null);
+  useEffect(() => {
+    if (cashAs !== "cafe") return;
+    cafePaymentApi
+      .info()
+      .then(setCafeCash)
+      .catch(() => setCafeCash(null));
+  }, [cashAs, result]);
 
   const search = async (value: string) => {
     const query = value.trim();
@@ -157,7 +174,38 @@ export function StudentsSection({ initialId = "", onLookup, onBack, showLookup =
       ) : failure ? (
         <ErrorState title="Couldn't load this student" message={failure} onRetry={() => void search(lastQuery)} />
       ) : (
-        result && <StudentProfileView result={result} onViewConsent={viewConsent} onEdit={canEdit && result.student.id ? () => setEditing(true) : undefined} />
+        result && (
+          <StudentProfileView
+            result={result}
+            onViewConsent={viewConsent}
+            onEdit={canEdit && result.student.id ? () => setEditing(true) : undefined}
+            onEmail={canEdit && result.student.id ? () => setDialog("email") : undefined}
+            onUploadConsent={canEdit && result.student.registrationId ? () => setDialog("consent") : undefined}
+            onAcceptCash={cashAs === "admin" || (cashAs === "cafe" && cafeCash?.cashAllowed) ? () => setDialog("cash") : undefined}
+            cafeCash={cashAs === "cafe" ? cafeCash : null}
+          />
+        )
+      )}
+      {dialog === "cash" && result?.student.registrationId && (
+        <CashPaymentModal
+          as={cashAs ?? "admin"}
+          student={result.student}
+          cafeCash={cafeCash}
+          onClose={() => setDialog("")}
+          onSaved={() => {
+            setDialog("");
+            void search(lastQuery || initialId);
+          }}
+        />
+      )}
+      {dialog === "email" && result?.student.id && <EmailStudentModal studentId={result.student.id} student={result.student} onClose={() => setDialog("")} />}
+      {dialog === "consent" && result?.student.registrationId && (
+        <Modal title="Upload a consent letter for the student" description="It replaces the current file. Tick “Approve the letter now” to approve it in the same step." onClose={() => {
+          setDialog("");
+          void search(lastQuery || initialId);
+        }}>
+          <ConsentUpload registrationId={result.student.registrationId} adminApprove />
+        </Modal>
       )}
       {editing && result?.student.id && (
         <EditStudentModal
@@ -180,7 +228,21 @@ const SAME_TEXT = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.t
 // The field a message-only error of PATCH /admin/students/{id} belongs to
 const editErrorField = (err: unknown): FieldErrors => {
   if (!(err instanceof ApiError) || (err.status !== 400 && err.status !== 409)) return {};
-  const key = /mobile/i.test(err.message) ? "mobileNo" : /subject/i.test(err.message) ? "majorSubjectId" : /father/i.test(err.message) ? "fatherName" : /full name/i.test(err.message) ? "fullName" : "";
+  const key = /mobile/i.test(err.message)
+    ? "mobileNo"
+    : /e-?mail/i.test(err.message)
+      ? "email"
+      : /roll/i.test(err.message)
+        ? "collegeRollNumber"
+        : /date/i.test(err.message)
+          ? "registrationDate"
+          : /subject/i.test(err.message)
+            ? "majorSubjectId"
+            : /father/i.test(err.message)
+              ? "fatherName"
+              : /full name/i.test(err.message)
+                ? "fullName"
+                : "";
   return key ? { [key]: err.message } : {};
 };
 
@@ -193,10 +255,20 @@ interface EditStudentModalProps {
   onSaved: (student: Partial<StudentDetails>) => void;
 }
 
-// Corrects the name, father's name, mobile number and major subject; only what changed is sent
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Corrects the name, father's name, mobile number, email, major subject, college roll number and registration date; only
+// what changed is sent. The university registration number cannot be edited.
 function EditStudentModal({ studentId, student, onClose, onSaved }: EditStudentModalProps) {
   const subjects = useAsync(() => masterDataApi.majorSubjects());
-  const saved = { fullName: student.fullName ?? "", fatherName: student.fatherName ?? "", mobileNo: student.mobileNo ?? "" };
+  const saved = {
+    fullName: student.fullName ?? "",
+    fatherName: student.fatherName ?? "",
+    mobileNo: student.mobileNo ?? "",
+    email: student.email ?? "",
+    collegeRollNumber: student.collegeRollNumber ?? "",
+    registrationDate: student.registrationDate?.slice(0, 10) ?? "",
+  };
   // majorSubjectId stays "" until another subject is chosen (the record carries only the subject's name)
   const form = useAdminForm({ ...saved, majorSubjectId: "" });
   const current = subjects.data?.find((item) => student.majorSubject && SAME_TEXT(item.name, student.majorSubject));
@@ -209,6 +281,10 @@ function EditStudentModal({ studentId, student, onClose, onSaved }: EditStudentM
     if (v.fullName.trim() !== saved.fullName) body.fullName = v.fullName.trim();
     if (v.fatherName.trim() !== saved.fatherName) body.fatherName = v.fatherName.trim();
     if (v.mobileNo.trim() !== saved.mobileNo) body.mobileNo = v.mobileNo.trim();
+    if (v.email.trim().toLowerCase() !== saved.email.toLowerCase()) body.email = v.email.trim();
+    // "" removes the roll number
+    if (v.collegeRollNumber.trim() !== saved.collegeRollNumber) body.collegeRollNumber = v.collegeRollNumber.trim();
+    if (v.registrationDate && v.registrationDate !== saved.registrationDate) body.registrationDate = v.registrationDate;
     if (v.majorSubjectId && v.majorSubjectId !== String(current?.id)) body.majorSubjectId = Number(v.majorSubjectId);
 
     const errors: FieldErrors = {};
@@ -216,6 +292,8 @@ function EditStudentModal({ studentId, student, onClose, onSaved }: EditStudentM
     if ((body.fullName?.length ?? 0) > NAME_MAX) errors.fullName = `Full name can be at most ${NAME_MAX} characters`;
     if ((body.fatherName?.length ?? 0) > NAME_MAX) errors.fatherName = `Father's name can be at most ${NAME_MAX} characters`;
     if (body.mobileNo !== undefined && !MOBILE_PATTERN.test(body.mobileNo)) errors.mobileNo = "Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9";
+    if (body.email !== undefined && !EMAIL_PATTERN.test(body.email)) errors.email = "Enter a valid email address";
+    if (body.collegeRollNumber && !/^\d{1,20}$/.test(body.collegeRollNumber)) errors.collegeRollNumber = "Digits only, up to 20";
 
     if (Object.keys(body).length === 0) {
       onClose();
@@ -234,7 +312,7 @@ function EditStudentModal({ studentId, student, onClose, onSaved }: EditStudentM
   };
 
   return (
-    <FormModal title="Edit student details" description="The acceptance letter and its QR page show the corrected name at once." onClose={onClose} onSubmit={submit} busy={form.busy} formError={form.formError} submitLabel="Save changes">
+    <FormModal title="Edit student details" size="lg" description="Only the fields you change are saved. The acceptance letter and its QR page show the corrected name at once." onClose={onClose} onSubmit={submit} busy={form.busy} formError={form.formError} submitLabel="Save changes">
       {subjects.error && <FormAlert message={`Major subjects could not be loaded: ${subjects.error}`} onRetry={subjects.reload} />}
       <div className="admin-grid">
         <label>
@@ -254,6 +332,29 @@ function EditStudentModal({ studentId, student, onClose, onSaved }: EditStudentM
           <FieldMessage name="mobileNo" fields={form.fields} />
         </label>
         <label>
+          Email *
+          <Input type="email" value={form.values.email} onChange={form.change("email")} />
+          <small className="admin-subtext">Must not be used by another account. Mails go to the new address.</small>
+          <FieldMessage name="email" fields={form.fields} />
+        </label>
+        <label>
+          University registration no.
+          <Input value={student.registrationNumber ?? ""} readOnly disabled />
+          <small className="admin-subtext">Cannot be changed.</small>
+        </label>
+        <label>
+          College roll no.
+          <Input inputMode="numeric" value={form.values.collegeRollNumber} onChange={form.change("collegeRollNumber")} />
+          <small className="admin-subtext">Digits only. Empty removes it.</small>
+          <FieldMessage name="collegeRollNumber" fields={form.fields} />
+        </label>
+        <label>
+          Registration date
+          <DateTimeField value={form.values.registrationDate} onValueChange={(value, incomplete) => !incomplete && form.set("registrationDate")(value)} aria-label="Registration date" clearable={false} />
+          <small className="admin-subtext">Must be inside the batch's registration dates.</small>
+          <FieldMessage name="registrationDate" fields={form.fields} />
+        </label>
+        <label>
           Major subject
           <DropdownSelector
             ariaLabel="Major subject"
@@ -270,8 +371,130 @@ function EditStudentModal({ studentId, student, onClose, onSaved }: EditStudentM
   );
 }
 
-function StudentProfileView({ result, onViewConsent, onEdit }: { result: Lookup; onViewConsent: (registrationId: string) => void; onEdit?: () => void }) {
+// Cash for an unpaid registration. Admin: POST /admin/registrations/{id}/cash-payment (receipt number, paid date and note
+// optional). Cafe: POST /cyber-cafe/registrations/{id}/cash-payment (note only). The amount is set by the server.
+function CashPaymentModal({ as, student, cafeCash, onClose, onSaved }: { as: "admin" | "cafe"; student: Partial<StudentDetails>; cafeCash: CafeCashInfo | null; onClose: () => void; onSaved: () => void }) {
+  const form = useAdminForm({ receiptNumber: "", paidDate: "", note: "" });
+  const amount = student.payableAmount ?? student.fee;
+  const registrationDay = student.registrationDate?.slice(0, 10);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const v = form.values;
+    let message = "";
+    void form.save(
+      {},
+      async () => {
+        const result =
+          as === "admin"
+            ? await adminPaymentApi.acceptCash(student.registrationId!, { receiptNumber: v.receiptNumber.trim(), paidDate: v.paidDate, note: v.note.trim() })
+            : await cafePaymentApi.acceptCash(student.registrationId!, v.note);
+        message = `Cash payment of ${formatRupees(result.amount ?? amount)} recorded${result.receiptNumber ? `. Receipt ${result.receiptNumber}` : ""}.`;
+      },
+      "",
+      () => {
+        toast.success(message);
+        onSaved();
+      },
+    );
+  };
+  return (
+    <FormModal
+      title={`Accept ${amount != null ? formatRupees(amount) : "the payable amount"} in cash?`}
+      description={`${student.fullName ?? "The student"} is marked as paid in cash and enrolled.${as === "cafe" && cafeCash?.remainingLimit != null ? ` You can still take ${formatRupees(cafeCash.remainingLimit)} in cash.` : ""}`}
+      onClose={onClose}
+      onSubmit={submit}
+      busy={form.busy}
+      formError={form.formError}
+      submitLabel="Accept cash"
+    >
+      {as === "admin" && (
+        <div className="admin-grid">
+          <label>
+            Receipt number
+            <Input value={form.values.receiptNumber} onChange={form.change("receiptNumber")} maxLength={50} placeholder="Empty = created automatically" />
+            <small className="admin-subtext">The paper receipt-book number, if there is one.</small>
+          </label>
+          <label>
+            Paid on
+            <DateTimeField value={form.values.paidDate} min={registrationDay} max={today} onValueChange={(value, incomplete) => !incomplete && form.set("paidDate")(value)} aria-label="Paid on" />
+            <small className="admin-subtext">Today or earlier, not before the registration date. Empty = today.</small>
+          </label>
+        </div>
+      )}
+      <label>
+        Note (optional)
+        <Input value={form.values.note} onChange={form.change("note")} maxLength={250} placeholder={as === "admin" ? "e.g. Paid at office" : "e.g. Paid at shop"} />
+      </label>
+    </FormModal>
+  );
+}
+
+// POST /admin/students/{id}/email, e.g. when a form was filled in wrongly
+function EmailStudentModal({ studentId, student, onClose }: { studentId: string; student: Partial<StudentDetails>; onClose: () => void }) {
+  const form = useAdminForm({ subject: "", message: "" });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const subject = form.values.subject.trim();
+    const message = form.values.message.trim();
+    const errors: FieldErrors = {};
+    if (!subject) errors.subject = "Enter a subject";
+    if (!message) errors.message = "Write the message";
+    let sent = "";
+    void form.save(
+      errors,
+      async () => {
+        sent = (await adminApi.emailStudent(studentId, { subject, message }))?.message ?? "Email sent.";
+      },
+      "",
+      () => {
+        toast.success(sent);
+        onClose();
+      },
+    );
+  };
+  return (
+    <FormModal
+      title={`Email ${student.fullName ?? "the student"}`}
+      description={student.email ? `Sent to ${student.email}.` : undefined}
+      onClose={onClose}
+      onSubmit={submit}
+      busy={form.busy}
+      formError={form.formError}
+      submitLabel="Send email"
+    >
+      <label>
+        Subject *
+        <Input value={form.values.subject} onChange={form.change("subject")} maxLength={200} placeholder="e.g. Please correct your form" />
+        <FieldMessage name="subject" fields={form.fields} />
+      </label>
+      <label>
+        Message *
+        <textarea rows={6} maxLength={5000} value={form.values.message} onChange={form.change("message")} placeholder="e.g. Your college roll number is wrong…" />
+        <FieldMessage name="message" fields={form.fields} />
+      </label>
+    </FormModal>
+  );
+}
+
+interface StudentProfileViewProps {
+  result: Lookup;
+  onViewConsent: (registrationId: string) => void;
+  onEdit?: () => void;
+  onEmail?: () => void;
+  onUploadConsent?: () => void;
+  onAcceptCash?: () => void;
+  // The cafe's own cash permission, to say why cash cannot be taken
+  cafeCash?: CafeCashInfo | null;
+}
+
+function StudentProfileView({ result, onViewConsent, onEdit, onEmail, onUploadConsent, onAcceptCash, cafeCash }: StudentProfileViewProps) {
   const student = result.student;
+  const paid = PAID_STATUSES.has(student.registrationStatus ?? "");
+  const unpaid = student.registrationStatus === "REGISTERED";
+  const amount = student.payableAmount ?? student.fee;
+  const cashBlocked = !consentReady(result.consent) ? "Needs a consent letter that is not rejected." : undefined;
   const address = [student.collegeAddress, student.city, student.state, student.pincode].filter((part) => part?.trim()).join(", ");
   const department = student.departmentName ?? [student.department, student.departmentOther].filter(Boolean).join(" · ");
 
@@ -290,6 +513,11 @@ function StudentProfileView({ result, onViewConsent, onEdit }: { result: Lookup;
             {onEdit && (
               <Button type="button" className="button-outline" onClick={onEdit}>
                 <Pencil size={15} /> Edit
+              </Button>
+            )}
+            {onEmail && (
+              <Button type="button" className="button-outline" onClick={onEmail}>
+                <Send size={15} /> Email student
               </Button>
             )}
           </div>
@@ -327,8 +555,8 @@ function StudentProfileView({ result, onViewConsent, onEdit }: { result: Lookup;
         </dl>
       </section>
 
-      {/* Where the student is in the process: consent, letter and WhatsApp group */}
-      <div className="student-status-row">
+      {/* Where the student is in the process: consent, payment, letter and WhatsApp group */}
+      <div className="student-status-row has-four">
         {!student.registrationId ? (
           <section className="student-card">
             <p className="admin-muted">This student has no internship registration.</p>
@@ -350,6 +578,39 @@ function StudentProfileView({ result, onViewConsent, onEdit }: { result: Lookup;
                 )
               ) : (
                 <p className="admin-muted">{result.notes.consent}</p>
+              )}
+              {onUploadConsent && student.registrationStatus !== "CANCELLED" && (
+                <Button type="button" className="button-outline" onClick={onUploadConsent}>
+                  <FileUp size={16} /> {result.consent?.consentUploaded ? "Upload new file" : "Upload letter"}
+                </Button>
+              )}
+            </StatusCard>
+
+            <StatusCard icon={<CreditCard size={16} />} title="Payment">
+              {paid ? (
+                <>
+                  <StatusBadge status="PAID" />
+                  <p className="admin-muted">
+                    {[student.paymentMethod ? methodLabel(student.paymentMethod) : undefined, amount != null ? formatRupees(amount) : undefined].filter(Boolean).join(" · ") || "Paid"}
+                  </p>
+                </>
+              ) : unpaid ? (
+                <>
+                  <StatusBadge status="PENDING" />
+                  {amount != null && <p className="admin-muted">Payable: {formatRupees(amount)}</p>}
+                  {onAcceptCash ? (
+                    <>
+                      <Button type="button" className="button-outline" onClick={onAcceptCash} disabled={Boolean(cashBlocked)}>
+                        <Banknote size={16} /> Accept cash
+                      </Button>
+                      {cashBlocked && <p className="admin-muted">{cashBlocked}</p>}
+                    </>
+                  ) : (
+                    cafeCash && !cafeCash.cashAllowed && <p className="admin-muted">Your cafe is not allowed to take cash: the student pays online.</p>
+                  )}
+                </>
+              ) : (
+                <p className="admin-muted">{student.registrationStatus === "CANCELLED" ? "Registration cancelled." : "—"}</p>
               )}
             </StatusCard>
 

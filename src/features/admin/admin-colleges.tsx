@@ -7,6 +7,7 @@ import { ErrorState } from "../../shared/components/error-state";
 import { Pagination } from "../../shared/components/pagination";
 import { TableSkeleton } from "../../shared/components/skeleton";
 import { Input } from "../../shared/components/ui";
+import { formatRupees } from "../../lib/payments-api";
 import {
   ActiveBadge,
   AddButton,
@@ -104,7 +105,7 @@ export function CollegesSection({ universities, districts }: MasterProps) {
       {listError ? (
         <ErrorState title="Couldn't load colleges" message={listError} onRetry={reload} />
       ) : colleges === null ? (
-        <TableSkeleton headers={["Name", "Code", "University", "District", "City", "Status", "Actions"]} rows={10} rowHeight={48} label="Loading colleges" />
+        <TableSkeleton headers={["Name", "Code", "University", "District", "City", "College fee", "Status", "Actions"]} rows={10} rowHeight={48} label="Loading colleges" />
       ) : colleges.length === 0 ? (
         <EmptyState
           text={universityId || districtId ? "No colleges match these filters." : "No colleges yet."}
@@ -124,6 +125,7 @@ export function CollegesSection({ universities, districts }: MasterProps) {
                   <th>University</th>
                   <th>District</th>
                   <th>City</th>
+                  <th>College fee</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -138,6 +140,7 @@ export function CollegesSection({ universities, districts }: MasterProps) {
                     <td>{college.university?.name ?? "—"}</td>
                     <td>{college.district?.name ?? "—"}</td>
                     <td>{college.city || "—"}</td>
+                    <td className="admin-nowrap">{college.specialFee != null ? formatRupees(college.specialFee) : "Batch fee"}</td>
                     <td><ActiveBadge active={college.active} /></td>
                     <td>
                       <RowActions
@@ -193,7 +196,10 @@ function CollegeModal({ college, universities, districts, defaults, onClose, onS
     city: college?.city ?? "",
     state: college?.state ?? "",
     pincode: college?.pincode ?? "",
+    // One fee for all courses and batches of the college; empty = the normal batch fee
+    specialFee: college?.specialFee != null ? String(college.specialFee) : "",
   });
+  const savedFee = college?.specialFee != null ? String(college.specialFee) : "";
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -203,6 +209,17 @@ function CollegeModal({ college, universities, districts, defaults, onClose, onS
     if (code.length > COLLEGE_CODE_MAX) errors.code = `College code can be at most ${COLLEGE_CODE_MAX} characters`;
     else if (code.includes("/")) errors.code = "College code cannot contain “/” (it is part of the letter number)";
     if (v.pincode.trim() && !/^\d{6}$/.test(v.pincode.trim())) errors.pincode = "Pincode must be 6 digits";
+    const feeText = v.specialFee.trim();
+    const fee = Number(feeText);
+    if (feeText && (!Number.isFinite(fee) || fee < 0)) errors.specialFee = "Enter the fee in rupees (0 or more), or leave it empty";
+    // Create: the fee or nothing. Edit: a changed fee, clearSpecialFee when it was emptied, nothing when unchanged.
+    const feeFields = !feeText
+      ? editing && savedFee
+        ? { clearSpecialFee: true }
+        : {}
+      : !editing || feeText !== savedFee
+        ? { specialFee: fee }
+        : {};
     const body = {
       universityId: Number(v.universityId),
       districtId: Number(v.districtId),
@@ -217,9 +234,10 @@ function CollegeModal({ college, universities, districts, defaults, onClose, onS
       () =>
         editing
           ? // Empty strings are sent so cleared fields are cleared (an empty code is stored as no code)
-            adminApi.college.update(college.id, { ...body, code })
+            adminApi.college.update(college.id, { ...body, code, ...feeFields })
           : adminApi.college.create({
               ...body,
+              ...feeFields,
               code: code || undefined,
               addressLine1: body.addressLine1 || undefined,
               city: body.city || undefined,
@@ -279,6 +297,12 @@ function CollegeModal({ college, universities, districts, defaults, onClose, onS
           Pincode
           <Input inputMode="numeric" maxLength={6} value={form.values.pincode} onChange={form.change("pincode")} />
           <FieldMessage name="pincode" fields={form.fields} />
+        </label>
+        <label>
+          College fee (₹)
+          <Input inputMode="decimal" value={form.values.specialFee} onChange={form.change("specialFee")} placeholder="Empty = the normal batch fee" />
+          <small className="admin-subtext">One fee for every course and batch of this college. A change affects new registrations only.</small>
+          <FieldMessage name="specialFee" fields={form.fields} />
         </label>
       </div>
     </FormModal>
