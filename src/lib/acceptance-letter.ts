@@ -1,7 +1,37 @@
-import type { StudentDetails } from "./auth-api";
+import type { AcceptanceLetter, StudentDetails } from "./auth-api";
 import { paths } from "./routes";
 
 export type LetterDetails = Partial<StudentDetails>;
+
+// What the printed letter shows: the student's details, overridden by what the issued letter carries (number,
+// QR address, issue date, internship period). Used by the letter page and by the admin / cafe student page.
+export function letterDetailsFor(
+  details: LetterDetails | null | undefined,
+  letter: AcceptanceLetter | null | undefined,
+  extra: { studentId?: string; studentName?: string; photoUrl?: string } = {},
+): LetterDetails {
+  return {
+    ...details,
+    id: extra.studentId ?? details?.id,
+    fullName: details?.fullName || extra.studentName || letter?.studentName,
+    fatherName: letter?.fatherName ?? details?.fatherName,
+    registrationNumber: letter?.studentRegistrationNumber ?? details?.registrationNumber,
+    collegeName: letter?.collegeName ?? details?.collegeName,
+    academicSession: letter?.academicSession ?? details?.academicSession,
+    majorSubject: letter?.majorSubject ?? details?.majorSubject,
+    batchStartDate: letter?.batchStartDate,
+    batchEndDate: letter?.batchEndDate,
+    totalDurationHours: letter?.totalDurationHours,
+    letterNumber: letter?.letterNumber,
+    verificationCode: letter?.verificationCode,
+    verificationUrl: letter?.verificationUrl,
+    photoUrl: extra.photoUrl ?? letter?.photoUrl,
+    acceptanceDate: letter?.generatedAt ?? details?.acceptanceDate,
+  };
+}
+
+// File name of the downloaded letter: Acceptance-Letter-FG-…pdf
+export const letterFileName = (details: LetterDetails) => `Acceptance-Letter-${buildLetterNumber(details).replace(/\//g, "-")}.pdf`;
 
 export const LETTER_WIDTH = 794;
 export const LETTER_HEIGHT = 1123;

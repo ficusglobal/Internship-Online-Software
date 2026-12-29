@@ -278,9 +278,12 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
   - **Email OTP off by config**: `GET /public/config` → `{emailVerificationRequired}` (`masterDataApi.config()`, cached; 404 = true).
     When false the form's first step is "Contact details" (no code box, the email is checked with `/auth/register/check`) and no
     `emailVerificationToken` is sent. The OTP code is kept for when the flag is true. Cafe *account* sign-up always keeps its OTP.
-  - **College search**: the form has one College search (`/public/master/colleges?search=`, ≥ 2 letters, 300 ms debounce; options show
-    town · district · university code) instead of university + district + college. Batches are read per college
-    (`/public/master/batches?courseId=&collegeId=`): each batch's `fee` is that college's fee; reloaded when the college changes.
+  - **College**: University → District → College as before (`/public/master/colleges?universityId=&districtId=`); the College
+    list has a search box that asks the server (`?search=&universityId=&districtId=`, ≥ 2 letters, 300 ms debounce; name, code or
+    town) and shows every college of the university + district again when emptied. Options read "Name (CODE)" with the town below.
+    Batches are read per college
+    (`/public/master/batches?courseId=&collegeId=`): each batch's `fee` is that college's fee; reloaded when the college changes
+    (a new university or district clears the college and the batch).
     Colleges have `specialFee` (admin College form "College fee (₹)", `clearSpecialFee` when emptied).
   - **Registration form**: no photo upload (students add it on the student home); password 8–72; the last step's fee is the chosen
     batch's fee; the letter page's "Complete payment" fee is `payableAmount` (`/student/me`) or the college's batch fee.
@@ -306,3 +309,8 @@ letter exists yet, `POST /acceptance-letters/registrations/{registrationId}` iss
     payment card. Edit also changes email, college roll no. (`""` removes it) and registration date; the university registration
     no. is read-only.
   - The student home shows the WhatsApp group card once paid.
+- **Letter from the student page (29 Dec 2026)**: the admin and cyber cafe student page (`StudentsSection` in `admin-students.tsx`,
+  `/admin/students/:id` and `/cyber-cafe/students/:id`) has, in the Acceptance letter card, "Generate letter" for a paid student
+  without a letter (`POST /acceptance-letters/registrations/{id}` with the admin's / cafe's token) and "View / Download" once issued.
+  Both open `features/letter/letter-preview-modal.tsx` (lazy-loaded): the same printable letter + "Download PDF". The student's
+  details and the issued letter are merged by `letterDetailsFor()` in `lib/acceptance-letter.ts` (also used by the letter page).

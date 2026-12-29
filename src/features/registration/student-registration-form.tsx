@@ -32,7 +32,7 @@ import { EmailNotice } from "./email-notice";
 import { clearDraft, loadDraft, saveDraft, type RegistrationDraft } from "./registration-draft";
 import { RegistrationStepper, type StepInfo } from "./registration-stepper";
 import { useMobileAvailability, MOBILE_PATTERN } from "./use-mobile-availability";
-import { COLLEGE_SEARCH_MIN, useRegistrationOptions } from "./use-registration-options";
+import { useRegistrationOptions } from "./use-registration-options";
 import "../../styles/registration-flow.css";
 import { COURSE_LABEL, COURSE_LABEL_BILINGUAL } from "../../constants/labels";
 import "../../styles/registration-polish.css";
@@ -129,7 +129,7 @@ const STEP_HINTS = [
 
 const STEP_FIELDS: Record<number, Field[]> = {
   0: ["mobileNo", "email"],
-  1: ["fullName", "fatherName", "gender", "collegeId", "courseId", "batchId"],
+  1: ["fullName", "fatherName", "gender", "universityId", "districtId", "collegeId", "courseId", "batchId"],
   2: ["degree", "department", "departmentOther", "semester", "academicSessionId", "majorSubjectId", "registrationNumber", "collegeRollNumber"],
   3: ["password", "confirmPassword", "termsAccepted", "registrationDate"],
 };
@@ -150,7 +150,7 @@ const EMAIL_PROOF_MAX_MS = 29 * 60 * 1000;
 const isOthersDepartment = (code: string) => code.endsWith("_OTHERS");
 
 const REQUIRED: Field[] = [
-  "mobileNo", "email", "fullName", "fatherName", "gender", "collegeId", "courseId", "batchId",
+  "mobileNo", "email", "fullName", "fatherName", "gender", "universityId", "districtId", "collegeId", "courseId", "batchId",
   "degree", "department", "semester", "academicSessionId", "majorSubjectId", "registrationNumber", "collegeRollNumber", "password", "confirmPassword",
 ];
 
@@ -335,10 +335,9 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
   useEffect(() => {
     if (!draft) return;
     toast.success("Welcome back. Your saved progress was restored. / आपकी सहेजी हुई जानकारी वापस आ गई।");
-    // The chosen college is found again by its code (or name), then its batches are loaded
-    const collegeText = values.collegeCode || values.collegeName;
-    if (values.collegeId && collegeText.trim().length >= COLLEGE_SEARCH_MIN) {
-      void options.searchColleges(collegeText, true).then((list) => {
+    // The colleges of the chosen university + district are loaded again, then the chosen college's batches
+    if (values.universityId && values.districtId) {
+      void options.loadColleges(values.universityId, values.districtId).then((list) => {
         const college = list?.find((item) => String(item.id) === values.collegeId);
         if (!college) return;
         void options.loadBatches(values.courseId, college).then((batches) => {
@@ -391,7 +390,15 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
         const mobileOk = mobile.status === "available" || mobile.status === "error";
 
         const selectedCollege: MasterCollege | undefined = options.knownColleges.get(Number(values.collegeId));
-        const selectedUniversity = selectedCollege?.university;
+        // A new university or district: the college and the batch (its fee depends on the college) are chosen again
+        const clearCollege = () => {
+          setFieldValue("collegeId", "");
+          setFieldValue("collegeName", "");
+          setFieldValue("collegeCode", "");
+          setFieldValue("batchId", "");
+          void options.loadBatches(values.courseId);
+        };
+        const selectedUniversity = options.universities.find((item) => String(item.id) === values.universityId) ?? selectedCollege?.university;
         const selectedCourse = options.courses.find((item) => String(item.id) === values.courseId);
         const selectedBatch = session?.batch ?? options.batches.find((item) => String(item.id) === values.batchId);
         const selectedDegree = options.degrees.find((item) => item.code === values.degree);
@@ -1040,21 +1047,56 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
               <Building2 size={16} />,
               "College and internship / कॉलेज और इंटर्नशिप",
               <>
+                <div className="reg-field">
+                  <label>University / विश्वविद्यालय</label>
+                  <Pick
+                    ariaLabel="University"
+                    value={values.universityId}
+                    onValueChange={(value) => {
+                      setFieldValue("universityId", value);
+                      clearCollege();
+                      void options.loadColleges(value, values.districtId);
+                    }}
+                    onBlur={() => setFieldTouched("universityId", true)}
+                    disabled={options.loading || !options.universities.length}
+                    options={options.universities.map((item) => ({ value: String(item.id), label: item.name }))}
+                    placeholder="Select university / विश्वविद्यालय चुनें"
+                  />
+                  {message("universityId")}
+                </div>
+                <div className="reg-field">
+                  <label>District / जिला</label>
+                  <Pick
+                    ariaLabel="District"
+                    value={values.districtId}
+                    onValueChange={(value) => {
+                      setFieldValue("districtId", value);
+                      clearCollege();
+                      void options.loadColleges(values.universityId, value);
+                    }}
+                    onBlur={() => setFieldTouched("districtId", true)}
+                    disabled={options.loading || !options.districts.length}
+                    options={options.districts.map((item) => ({ value: String(item.id), label: item.name }))}
+                    placeholder="Select district / जिला चुनें"
+                  />
+                  {message("districtId")}
+                </div>
                 <div className="reg-field is-wide">
                   <label>College / कॉलेज</label>
                   <Pick
                     ariaLabel="College"
                     value={values.collegeId}
-                    onSearch={(query) => void options.searchColleges(query)}
+                    // Typing searches the name, code or town inside the chosen university and district (on the server)
+                    onSearch={(query) => options.searchColleges(query)}
                     searching={options.collegesLoading}
-                    searchPlaceholder="Type the college name, code or town"
+                    searchPlaceholder="Search by college name, code or town"
                     selectedLabel={values.collegeName ? collegeLabel({ name: values.collegeName, code: values.collegeCode }) : undefined}
                     emptyText={
                       options.collegeError
                         ? options.collegeError
-                        : options.collegeQuery.length < COLLEGE_SEARCH_MIN
-                          ? "Type at least 2 letters of the college name, code or town"
-                          : "No college found. Check the spelling or try the town name."
+                        : options.collegeQuery
+                          ? "No college found. Check the spelling or try the town name."
+                          : "No colleges in this university and district"
                     }
                     onValueChange={(value) => {
                       const college = options.knownColleges.get(Number(value));
@@ -1062,26 +1104,21 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                       setFieldValue("collegeId", value);
                       setFieldValue("collegeName", college.name);
                       setFieldValue("collegeCode", college.code ?? "");
-                      setFieldValue("universityId", college.university ? String(college.university.id) : "");
-                      setFieldValue("districtId", college.district ? String(college.district.id) : "");
                       // The fee depends on the college, so the batches are read again for it
                       setFieldValue("batchId", "");
                       void options.loadBatches(values.courseId, college);
                     }}
                     onBlur={() => setFieldTouched("collegeId", true)}
-                    options={options.colleges.map((item) => ({
-                      value: String(item.id),
-                      label: collegeLabel(item),
-                      detail: [item.city, item.district?.name, item.university?.code ?? item.university?.name].filter(Boolean).join(" · "),
-                    }))}
-                    placeholder="Search your college / अपना कॉलेज खोजें"
+                    disabled={!values.universityId || !values.districtId || (options.collegesLoading && !options.collegeQuery)}
+                    options={options.colleges.map((item) => ({ value: String(item.id), label: collegeLabel(item), detail: item.city || undefined }))}
+                    placeholder={
+                      !values.universityId || !values.districtId
+                        ? "Select university and district first"
+                        : options.collegesLoading && !options.collegeQuery
+                          ? "Loading colleges…"
+                          : "Select college / कॉलेज चुनें"
+                    }
                   />
-                  {values.collegeId && selectedCollege?.university && (
-                    <small className="reg-hint reg-hint-flat">
-                      {selectedCollege.university.name}
-                      {selectedCollege.district ? ` · ${selectedCollege.district.name}` : ""}
-                    </small>
-                  )}
                   {message("collegeId")}
                 </div>
                 <div className="reg-field">

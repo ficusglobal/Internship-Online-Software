@@ -23,3 +23,8 @@
 .verification-result.is-false { background: #dc2626; }
 .acceptance-letter-info { min-width: 0; }
 .acceptance-letter-info li { overflow-wrap: anywhere; }
+
+/* Letter preview in a modal (admin / cyber cafe student page) */
+/* The button stays in view while the letter scrolls */
+.letter-preview-actions { position: sticky; top: -1px; z-index: 2; display: flex; justify-content: flex-end; padding: .75rem 0; margin-bottom: .25rem; background: var(--surface); }
+.ui-modal-panel .fg-letter-frame { margin: 0 auto; }

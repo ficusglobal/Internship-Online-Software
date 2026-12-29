@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Banknote, BookOpen, Building2, CreditCard, ExternalLink, Eye, FileCheck2, FileText, FileUp, GraduationCap, LoaderCircle, Mail, MessageCircle, Pencil, Phone, Search, Send, UserRound } from "lucide-react";
+import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeft, Banknote, BookOpen, Building2, CreditCard, Download, ExternalLink, Eye, FileCheck2, FileText, FilePlus2, FileUp, GraduationCap, LoaderCircle, Mail, MessageCircle, Pencil, Phone, Search, Send, UserRound } from "lucide-react";
 import {
   acceptanceLetterApi,
   ApiError,
@@ -32,6 +32,9 @@ import { COURSE_LABEL } from "../../constants/labels";
 import { Avatar, CopyButton, describeError, FieldMessage, FormAlert, FormModal, optionsOf, Panel, StatusBadge, useAdminForm, type FieldErrors } from "./admin-ui";
 
 const PAID_STATUSES = new Set(["ENROLLED", "IN_PROGRESS", "COMPLETED"]);
+
+// The printable letter (with its QR code) is loaded only when a letter is opened
+const LetterPreviewModal = lazy(() => import("../letter/letter-preview-modal").then((module) => ({ default: module.LetterPreviewModal })));
 
 interface Lookup {
   student: Partial<StudentDetails>;
@@ -89,7 +92,8 @@ export function StudentsSection({ initialId = "", onLookup, onBack, showLookup =
   const [lastQuery, setLastQuery] = useState("");
   const [result, setResult] = useState<Lookup | null>(null);
   const [editing, setEditing] = useState(false);
-  const [dialog, setDialog] = useState<"" | "cash" | "email" | "consent">("");
+  const [dialog, setDialog] = useState<"" | "cash" | "email" | "consent" | "letter">("");
+  const [issuing, setIssuing] = useState(false);
   // The cafe's cash permission (only read on the cafe's own student page)
   const [cafeCash, setCafeCash] = useState<CafeCashInfo | null>(null);
   useEffect(() => {
@@ -142,6 +146,24 @@ export function StudentsSection({ initialId = "", onLookup, onBack, showLookup =
     else void search(id);
   };
 
+  // POST /acceptance-letters/registrations/{id}: issues the letter of a paid registration (the same letter afterwards),
+  // then shows it with its Download button
+  const issueLetter = async () => {
+    const registrationId = result?.student.registrationId;
+    if (!registrationId || issuing) return;
+    setIssuing(true);
+    try {
+      const letter = await acceptanceLetterApi.generate(registrationId);
+      setResult((current) => (current ? { ...current, letter, notes: { ...current.notes, letter: undefined } } : current));
+      toast.success(`Acceptance letter ${letter.letterNumber} is ready.`);
+      setDialog("letter");
+    } catch (err) {
+      toast.error(describeError(err).message);
+    } finally {
+      setIssuing(false);
+    }
+  };
+
   const viewConsent = (registrationId: string) => {
     openFile(() => consentApi.download(registrationId)).catch((err: unknown) => toast.error(describeError(err).message));
   };
@@ -183,6 +205,9 @@ export function StudentsSection({ initialId = "", onLookup, onBack, showLookup =
             onUploadConsent={canEdit && result.student.registrationId ? () => setDialog("consent") : undefined}
             onAcceptCash={cashAs === "admin" || (cashAs === "cafe" && cafeCash?.cashAllowed) ? () => setDialog("cash") : undefined}
             cafeCash={cashAs === "cafe" ? cafeCash : null}
+            onOpenLetter={() => setDialog("letter")}
+            onIssueLetter={() => void issueLetter()}
+            issuing={issuing}
           />
         )
       )}
@@ -197,6 +222,11 @@ export function StudentsSection({ initialId = "", onLookup, onBack, showLookup =
             void search(lastQuery || initialId);
           }}
         />
+      )}
+      {dialog === "letter" && result?.letter && (
+        <Suspense fallback={null}>
+          <LetterPreviewModal student={result.student} letter={result.letter} onClose={() => setDialog("")} />
+        </Suspense>
       )}
       {dialog === "email" && result?.student.id && <EmailStudentModal studentId={result.student.id} student={result.student} onClose={() => setDialog("")} />}
       {dialog === "consent" && result?.student.registrationId && (
@@ -487,9 +517,13 @@ interface StudentProfileViewProps {
   onAcceptCash?: () => void;
   // The cafe's own cash permission, to say why cash cannot be taken
   cafeCash?: CafeCashInfo | null;
+  // Acceptance letter: show the issued one (with Download), or issue it for a paid registration
+  onOpenLetter?: () => void;
+  onIssueLetter?: () => void;
+  issuing?: boolean;
 }
 
-function StudentProfileView({ result, onViewConsent, onEdit, onEmail, onUploadConsent, onAcceptCash, cafeCash }: StudentProfileViewProps) {
+function StudentProfileView({ result, onViewConsent, onEdit, onEmail, onUploadConsent, onAcceptCash, cafeCash, onOpenLetter, onIssueLetter, issuing = false }: StudentProfileViewProps) {
   const student = result.student;
   const paid = PAID_STATUSES.has(student.registrationStatus ?? "");
   const unpaid = student.registrationStatus === "REGISTERED";
@@ -619,9 +653,23 @@ function StudentProfileView({ result, onViewConsent, onEdit, onEmail, onUploadCo
                 <>
                   <p className="student-strong">{result.letter.letterNumber}</p>
                   {result.letter.generatedAt && <p className="admin-muted">Issued {new Date(result.letter.generatedAt).toLocaleDateString("en-IN")}</p>}
+                  {onOpenLetter && (
+                    <Button type="button" className="button-outline" onClick={onOpenLetter}>
+                      <Download size={16} /> View / Download
+                    </Button>
+                  )}
                 </>
               ) : (
-                <p className="admin-muted">{result.notes.letter}</p>
+                <>
+                  <p className="admin-muted">{paid ? "Not issued yet." : result.notes.letter}</p>
+                  {/* Issued once the registration is paid (online or cash) */}
+                  {paid && onIssueLetter && (
+                    <Button type="button" onClick={onIssueLetter} disabled={issuing}>
+                      {issuing ? <LoaderCircle className="spin" size={16} /> : <FilePlus2 size={16} />}
+                      {issuing ? "Generating…" : "Generate letter"}
+                    </Button>
+                  )}
+                </>
               )}
             </StatusCard>
 

@@ -13,7 +13,7 @@ import {
   type ConsentSummary,
   masterDataApi,
 } from "../../lib/auth-api";
-import { buildLetterNumber, downloadLetterPdf, type LetterDetails } from "../../lib/acceptance-letter";
+import { buildLetterNumber, downloadLetterPdf, letterDetailsFor, letterFileName, type LetterDetails } from "../../lib/acceptance-letter";
 import { consentReady } from "../../lib/consent";
 import { PaymentCancelledError } from "../../lib/payment";
 import { checkoutRegistration, confirmRegistrationPayment, describePayment } from "../../lib/registration-payment";
@@ -136,24 +136,10 @@ export function AcceptanceLetter({
   const studentId = details?.id || (authToken ? "" : localStorage.getItem("userId")) || "";
   // The issued letter carries the internship period and hours, which the certificate page needs
   // Memoised so the printable letter does not re-render when unrelated state (e.g. "downloading") changes
-  const letterDetails = useMemo<LetterDetails>(() => ({
-    ...details,
-    id: studentId,
-    fullName: details?.fullName || studentName,
-    fatherName: letter?.fatherName ?? details?.fatherName,
-    registrationNumber: letter?.studentRegistrationNumber ?? details?.registrationNumber,
-    collegeName: letter?.collegeName ?? details?.collegeName,
-    academicSession: letter?.academicSession ?? details?.academicSession,
-    majorSubject: letter?.majorSubject ?? details?.majorSubject,
-    batchStartDate: letter?.batchStartDate,
-    batchEndDate: letter?.batchEndDate,
-    totalDurationHours: letter?.totalDurationHours,
-    letterNumber: letter?.letterNumber,
-    verificationCode: letter?.verificationCode,
-    verificationUrl: letter?.verificationUrl,
-    photoUrl: photoPath ?? letter?.photoUrl,
-    acceptanceDate: letter?.generatedAt ?? details?.acceptanceDate,
-  }), [details, studentId, studentName, letter, photoPath]);
+  const letterDetails = useMemo<LetterDetails>(
+    () => letterDetailsFor(details, letter, { studentId, studentName, photoUrl: photoPath }),
+    [details, studentId, studentName, letter, photoPath],
+  );
   const issueDate = formatIssueDate(letter?.generatedAt);
   const registrationId = details?.registrationId;
   const paid = Boolean(letter) || ISSUED_STATUSES.has(details?.registrationStatus ?? "");
@@ -256,8 +242,7 @@ export function AcceptanceLetter({
     }
     setDownloading(true);
     try {
-      const fileName = `Acceptance-Letter-${buildLetterNumber(letterDetails).replace(/\//g, "-")}.pdf`;
-      await downloadLetterPdf(letterRef.current, fileName);
+      await downloadLetterPdf(letterRef.current, letterFileName(letterDetails));
       toast.success("Acceptance letter downloaded successfully.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Unable to download the acceptance letter.");

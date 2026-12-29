@@ -680,11 +680,13 @@ export const masterDataApi = {
         `/public/master/colleges?universityId=${encodeURIComponent(universityId)}&districtId=${encodeURIComponent(districtId)}`,
       ),
     ),
-  // Matches the college name, code or town (dots and spaces are ignored)
-  searchColleges: (search: string) =>
-    cached(`colleges:search:${search.trim().toLowerCase()}`, () =>
-      request<MasterCollege[]>(`/public/master/colleges?search=${encodeURIComponent(search.trim())}`),
-    ),
+  // Matches the college name, code or town (dots and spaces are ignored), inside a university + district when given
+  searchColleges: (search: string, universityId?: number, districtId?: number) => {
+    const scope = universityId && districtId ? `&universityId=${encodeURIComponent(universityId)}&districtId=${encodeURIComponent(districtId)}` : "";
+    return cached(`colleges:search:${search.trim().toLowerCase()}${scope}`, () =>
+      request<MasterCollege[]>(`/public/master/colleges?search=${encodeURIComponent(search.trim())}${scope}`),
+    );
+  },
   courses: () => cached("courses", () => request<InternshipCourse[]>("/public/master/courses")),
   degrees: () => cached("degrees", () => request<MasterDegree[]>("/public/master/degrees")),
   departments: (degree: string) =>

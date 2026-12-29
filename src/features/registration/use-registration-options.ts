@@ -7,7 +7,9 @@ import {
   type MasterCollege,
   type MasterDegree,
   type MasterDepartment,
+  type MasterDistrict,
   type MasterMajorSubject,
+  type MasterUniversity,
 } from "../../lib/auth-api";
 import { adminApi } from "../../lib/admin-api";
 
@@ -34,10 +36,12 @@ const messageOf = (error: unknown, fallback: string) => (error instanceof Error 
 export type BatchSource = "public" | "admin";
 
 // Every list the registration form offers, loaded from the master-data API. The lists that depend on a choice
-// (colleges on what is typed, batches on course + college, departments and semesters on degree) are loaded by their
-// loader; each loader ignores a slow answer that arrives after the user already changed their choice.
+// (colleges on university + district and what is typed, batches on course + college, departments and semesters on
+// degree) are loaded by their loader; each loader ignores a slow answer that arrives after the user already changed their choice.
 // (The shared lists are cached for a few minutes in lib/cache.ts.)
 export function useRegistrationOptions(batchSource: BatchSource = "public") {
+  const [universities, setUniversities] = useState<MasterUniversity[]>([]);
+  const [districts, setDistricts] = useState<MasterDistrict[]>([]);
   const [courses, setCourses] = useState<InternshipCourse[]>([]);
   const [degrees, setDegrees] = useState<MasterDegree[]>([]);
   const [sessions, setSessions] = useState<MasterAcademicSession[]>([]);
@@ -45,8 +49,8 @@ export function useRegistrationOptions(batchSource: BatchSource = "public") {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // The answer of the latest college search, and every college seen so far (the chosen one stays known
-  // when the next search shows other colleges)
+  // The colleges shown: every college of the chosen university + district, or the answer of a search inside them.
+  // Every college seen so far stays known (the chosen one too, when a search shows other colleges).
   const [colleges, setColleges] = useState<MasterCollege[]>([]);
   const [knownColleges, setKnownColleges] = useState<Map<number, MasterCollege>>(new Map());
   const [collegeQuery, setCollegeQuery] = useState("");
@@ -65,6 +69,9 @@ export function useRegistrationOptions(batchSource: BatchSource = "public") {
   const masterRequest = useRef(0);
   const collegeRequest = useRef(0);
   const collegeTimer = useRef<number>();
+  // The university + district the colleges belong to, and all their colleges (shown when nothing is typed)
+  const collegeScope = useRef<{ universityId: number; districtId: number } | null>(null);
+  const allColleges = useRef<MasterCollege[]>([]);
   const batchRequest = useRef(0);
   const degreeRequest = useRef(0);
 
@@ -73,20 +80,24 @@ export function useRegistrationOptions(batchSource: BatchSource = "public") {
     setLoading(true);
     setError("");
     try {
-      const [c, deg, s, m] = await Promise.all([
+      const [u, d, c, deg, s, m] = await Promise.all([
+        masterDataApi.universities(),
+        masterDataApi.districts(),
         masterDataApi.courses(),
         masterDataApi.degrees(),
         masterDataApi.academicSessions(),
         masterDataApi.majorSubjects(),
       ]);
       if (requestId !== masterRequest.current) return;
+      setUniversities(u);
+      setDistricts(d);
       setCourses(c);
       setDegrees(deg.filter((item) => DEGREE_OPTIONS.includes(item.code)));
       // Newest session first; inactive ones are not offered
       setSessions(s.filter((item) => item.isActive !== false).reverse());
       setSubjects(m.filter((item) => item.isActive !== false));
-      if (!c.length || !deg.length || !s.length || !m.length) {
-        setError("Registration setup is incomplete. Ask an administrator to add at least one internship course, academic session and major subject, then retry.");
+      if (!u.length || !d.length || !c.length || !deg.length || !s.length || !m.length) {
+        setError("Registration setup is incomplete. Ask an administrator to add at least one university, district, internship course, academic session and major subject, then retry.");
       }
     } catch (err) {
       if (requestId === masterRequest.current) setError(messageOf(err, "Unable to load registration options."));
@@ -110,42 +121,74 @@ export function useRegistrationOptions(batchSource: BatchSource = "public") {
     });
   }, []);
 
-  // GET /public/master/colleges?search= (name, code or town), a moment after the typing stops. `immediate` skips the
-  // wait (restoring a saved draft). Answers with the colleges found, or null when the search was replaced or failed.
-  const searchColleges = useCallback(
-    (query: string, immediate = false): Promise<MasterCollege[] | null> => {
+  const onlyActive = (list: MasterCollege[]) => list.filter((college) => (college as { active?: boolean }).active !== false);
+
+  // GET /public/master/colleges?universityId=&districtId=: every college of the chosen university and district.
+  // Answers with the list, or null when it was replaced or failed.
+  const loadColleges = useCallback(
+    async (universityId: string, districtId: string): Promise<MasterCollege[] | null> => {
       const requestId = ++collegeRequest.current;
+      window.clearTimeout(collegeTimer.current);
+      allColleges.current = [];
+      setColleges([]);
+      setCollegeQuery("");
+      setCollegeError("");
+      if (!universityId || !districtId) {
+        collegeScope.current = null;
+        setCollegesLoading(false);
+        return null;
+      }
+      collegeScope.current = { universityId: Number(universityId), districtId: Number(districtId) };
+      setCollegesLoading(true);
+      try {
+        const list = onlyActive(await masterDataApi.colleges(Number(universityId), Number(districtId)));
+        if (requestId !== collegeRequest.current) return null;
+        allColleges.current = list;
+        setColleges(list);
+        remember(list);
+        return list;
+      } catch (err) {
+        if (requestId === collegeRequest.current) setCollegeError(messageOf(err, "Unable to load colleges."));
+        return null;
+      } finally {
+        if (requestId === collegeRequest.current) setCollegesLoading(false);
+      }
+    },
+    [remember],
+  );
+
+  // The search box of the College list: GET /public/master/colleges?search=&universityId=&districtId= (name, code or
+  // town inside the chosen university and district), a moment after the typing stops. Fewer than 2 letters (or an
+  // empty box) shows every college of the university and district again.
+  const searchColleges = useCallback(
+    (query: string) => {
+      const scope = collegeScope.current;
       const text = query.trim();
+      if (!scope || text === collegeQuery) return;
+      const requestId = ++collegeRequest.current;
       window.clearTimeout(collegeTimer.current);
       setCollegeQuery(text);
       setCollegeError("");
       if (text.length < COLLEGE_SEARCH_MIN) {
-        setColleges([]);
+        setColleges(allColleges.current);
         setCollegesLoading(false);
-        return Promise.resolve(null);
+        return;
       }
       setCollegesLoading(true);
-      return new Promise((resolve) => {
-        const run = async () => {
-          try {
-            const list = await masterDataApi.searchColleges(text);
-            if (requestId !== collegeRequest.current) return resolve(null);
-            const active = list.filter((college) => (college as { active?: boolean }).active !== false);
-            setColleges(active);
-            remember(active);
-            resolve(active);
-          } catch (err) {
-            if (requestId === collegeRequest.current) setCollegeError(messageOf(err, "Unable to search colleges."));
-            resolve(null);
-          } finally {
-            if (requestId === collegeRequest.current) setCollegesLoading(false);
-          }
-        };
-        if (immediate) void run();
-        else collegeTimer.current = window.setTimeout(() => void run(), 300);
-      });
+      collegeTimer.current = window.setTimeout(async () => {
+        try {
+          const list = onlyActive(await masterDataApi.searchColleges(text, scope.universityId, scope.districtId));
+          if (requestId !== collegeRequest.current) return;
+          setColleges(list);
+          remember(list);
+        } catch (err) {
+          if (requestId === collegeRequest.current) setCollegeError(messageOf(err, "Unable to search colleges."));
+        } finally {
+          if (requestId === collegeRequest.current) setCollegesLoading(false);
+        }
+      }, 300);
     },
-    [remember],
+    [remember, collegeQuery],
   );
 
   // Batches of the course for the college (the fee depends on the college). Always read afresh: a batch can fill up
@@ -204,6 +247,8 @@ export function useRegistrationOptions(batchSource: BatchSource = "public") {
   }, []);
 
   return {
+    universities,
+    districts,
     courses,
     degrees,
     sessions,
@@ -216,6 +261,7 @@ export function useRegistrationOptions(batchSource: BatchSource = "public") {
     collegeQuery,
     collegesLoading,
     collegeError,
+    loadColleges,
     searchColleges,
     batches,
     batchesLoading,
