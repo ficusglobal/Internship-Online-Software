@@ -12,12 +12,15 @@ export interface ConfirmedPayment {
 type CheckoutInput = Omit<PaymentRequest, "amount" | "orderId" | "keyId"> & {
   registrationId: string;
   authToken?: string;
+  // Gets the amount of the order the backend created, so the screen shows what is charged (not the batch fee)
+  onOrder?: (amount: number) => void;
 };
 
 // 1. Backend creates the Razorpay order for this registration, 2. Checkout opens with that order.
 // Throws PaymentCancelledError when the student closes Checkout.
-export async function checkoutRegistration({ registrationId, authToken, ...checkout }: CheckoutInput): Promise<ConfirmedPayment> {
+export async function checkoutRegistration({ registrationId, authToken, onOrder, ...checkout }: CheckoutInput): Promise<ConfirmedPayment> {
   const order = await paymentApi.createOrder(registrationId, authToken);
+  if (Number.isFinite(Number(order.amount))) onOrder?.(Number(order.amount));
   const result = await collectPayment({
     ...checkout,
     amount: order.amount,

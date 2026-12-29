@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, ExternalLink, FileSearch, LoaderCircle, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, Check, ExternalLink, FileSearch, FileUp, LoaderCircle, RotateCcw, X } from "lucide-react";
+import { Modal } from "../../shared/components/modal";
+import { ConsentUpload } from "../consent/consent-upload";
 import { adminApi } from "../../lib/admin-api";
 import { consentApi, type ConsentStatus, type ConsentSummary } from "../../lib/auth-api";
 import { useUrlState } from "../../lib/use-url-state";
@@ -196,6 +198,10 @@ function ConsentReview({ item, college, batch, onBack, onReviewed }: ConsentRevi
   const [reason, setReason] = useState(item.rejectionReason ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<"" | "approving" | "rejecting">("");
+  // "Upload new file" for the student (SUPER_ADMIN), optionally approved in the same step
+  const [uploading, setUploading] = useState(false);
+  const uploadedRef = useRef(false);
+  const reports = useRef(0);
 
   // The letter is loaded as a file and shown on the page (not in a new tab)
   useEffect(() => {
@@ -351,12 +357,36 @@ function ConsentReview({ item, college, batch, onBack, onReviewed }: ConsentRevi
                   <button type="button" className="button button-outline admin-reject" onClick={() => setRejecting(true)} disabled={busy !== ""}>
                     <X size={16} /> {reverify ? "Reject again" : "Reject"}
                   </button>
+                  <button type="button" className="button button-outline" onClick={() => { reports.current = 0; setUploading(true); }} disabled={busy !== ""}>
+                    <FileUp size={16} /> Upload new file
+                  </button>
                 </>
               )}
             </div>
           </div>
         </aside>
       </div>
+      {uploading && (
+        <Modal
+          title="Upload a new consent letter"
+          description="It replaces the student's file. Tick “Approve the letter now” to approve it in the same step."
+          onClose={() => {
+            setUploading(false);
+            // A new file changes the status: back to the list, which is read again
+            if (uploadedRef.current) onReviewed();
+          }}
+        >
+          <ConsentUpload
+            registrationId={item.registrationId}
+            adminApprove
+            // Reported once when the box loads, then after every upload
+            onChange={() => {
+              reports.current += 1;
+              if (reports.current > 1) uploadedRef.current = true;
+            }}
+          />
+        </Modal>
+      )}
     </Panel>
   );
 }

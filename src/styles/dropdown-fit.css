@@ -32,3 +32,18 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* An option with a second line (e.g. a college's town and university under its name) */
+.dropdown-selector .dropdown-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+}
+
+.dropdown-selector .dropdown-option-text small {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+}

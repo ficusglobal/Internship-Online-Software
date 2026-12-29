@@ -2,12 +2,13 @@ import type { ConsentSummary } from "./auth-api";
 import { loadImage, shrinkImage } from "./image-shrink";
 import { shrinkPdf } from "./pdf-shrink";
 
-// Backend rules (FileStorageService): PDF, JPG or PNG; the portal allows at most 400 KB (the backend 1 MB),
+// Backend rules (FileStorageService): PDF, JPG or PNG, at most 500 KB (set on the server; a larger file gets 400/413 with its message),
 // with the type decided by the file's first bytes rather than its name. The backend checks again.
 // A photo or scan of the letter may be any size and any format the browser can open: it is made into a JPEG under
-// 400 KB in the browser (lib/image-shrink.ts). A PDF over 400 KB is redrawn page by page as a smaller PDF (lib/pdf-shrink.ts).
-export const CONSENT_MAX_KB = 400;
-const CONSENT_MAX_BYTES = CONSENT_MAX_KB * 1024;
+// 500 KB in the browser (lib/image-shrink.ts). A PDF over 500 KB is redrawn page by page as a smaller PDF (lib/pdf-shrink.ts).
+export const CONSENT_MAX_KB = 500;
+// Counted as 1000 bytes a KB, so a file fits whichever way the server counts
+const CONSENT_MAX_BYTES = CONSENT_MAX_KB * 1000;
 export const CONSENT_ACCEPT = ".pdf,application/pdf,image/*";
 // A consent letter has one or two pages; a longer PDF is most likely the wrong file
 export const CONSENT_MAX_PAGES = 10;

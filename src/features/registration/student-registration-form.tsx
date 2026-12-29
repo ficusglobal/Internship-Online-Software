@@ -1,47 +1,57 @@
-import { ArrowLeft, ArrowRight, BookOpenCheck, Building2, Camera, CheckCircle2, CircleAlert, CreditCard, FileCheck2, GraduationCap, LoaderCircle, Pencil, RefreshCw, RotateCcw, Send, ShieldCheck, UserRound, XCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, Banknote, BookOpenCheck, Building2, CheckCircle2, CircleAlert, CreditCard, FileCheck2, GraduationCap, LoaderCircle, Pencil, RefreshCw, RotateCcw, Send, ShieldCheck, UserRound, XCircle } from "lucide-react";
 import { Form, Formik, useFormikContext } from "formik";
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   ApiError,
   authApi,
+  collegeLabel,
+  masterDataApi,
   registrationEmailApi,
   type AuthResponse,
   type ConsentSummary,
   type EmailVerificationResult,
   type InternshipBatch,
+  type MasterCollege,
   type StudentDetails,
 } from "../../lib/auth-api";
+import { adminApi } from "../../lib/admin-api";
+import { adminPaymentApi, cafePaymentApi, formatRupees, type CafeCashInfo, type CashPaymentResult } from "../../lib/payments-api";
+import { DateTimeField } from "../../shared/components/date-time-field";
 import { consentReady } from "../../lib/consent";
 import { PaymentCancelledError } from "../../lib/payment";
 import { checkoutRegistration, confirmRegistrationPayment, describePayment, type ConfirmedPayment } from "../../lib/registration-payment";
 import { confirmAction } from "../../shared/components/confirm-dialog";
 import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { PaymentSummary } from "../../shared/components/payment-summary";
-import { displayFee } from "../../lib/college-fee";
 import { Skeleton } from "../../shared/components/skeleton";
 import { toast } from "../../shared/components/toast";
 import { Input, PasswordInput } from "../../shared/components/ui";
 import { ConsentUpload } from "../consent/consent-upload";
-import { photoApi } from "../../lib/auth-api";
-import { PhotoUpload } from "../photo/photo-upload";
 import { EmailOtp } from "./email-otp";
 import { EmailNotice } from "./email-notice";
 import { clearDraft, loadDraft, saveDraft, type RegistrationDraft } from "./registration-draft";
 import { RegistrationStepper, type StepInfo } from "./registration-stepper";
 import { useMobileAvailability, MOBILE_PATTERN } from "./use-mobile-availability";
-import { useRegistrationOptions } from "./use-registration-options";
+import { COLLEGE_SEARCH_MIN, useRegistrationOptions } from "./use-registration-options";
 import "../../styles/registration-flow.css";
 import { COURSE_LABEL, COURSE_LABEL_BILINGUAL } from "../../constants/labels";
 import "../../styles/registration-polish.css";
+import "../../styles/cash.css";
 
 interface RegistrationValues {
   fullName: string;
   fatherName: string;
   mobileNo: string;
   gender: "" | "MALE" | "FEMALE" | "OTHER";
+  // Set from the chosen college (found by the college search)
   universityId: string;
   districtId: string;
   collegeId: string;
+  // The chosen college's name and code, kept so a saved draft can find the college again after a reload
+  collegeName: string;
+  collegeCode: string;
+  // Late registration (admin) only: "YYYY-MM-DD", empty = the last day of the batch's registration
+  registrationDate: string;
   // Degree and department are codes from the master lists ("UG", "BSC"); the department list
   // depends on the degree. departmentOther is the free-text name asked for when the department is "Others".
   degree: string;
@@ -70,6 +80,9 @@ const initialValues: RegistrationValues = {
   universityId: "",
   districtId: "",
   collegeId: "",
+  collegeName: "",
+  collegeCode: "",
+  registrationDate: "",
   degree: "",
   department: "",
   departmentOther: "",
@@ -86,7 +99,8 @@ const initialValues: RegistrationValues = {
   termsAccepted: false,
 };
 
-// The registration, in order. Verify comes first: the email must be verified before anything else is asked.
+// The registration, in order. Verify comes first: the email must be verified before anything else is asked (when
+// GET /public/config says so; otherwise the first step only takes the mobile number and email, see CONTACT_STEP).
 // The account is created at "Review"; the consent letter and the payment (one step) need the account.
 const STEPS: StepInfo[] = [
   { label: "Verify", title: "Verify your mobile and email" },
@@ -101,6 +115,10 @@ const ACADEMIC = 2;
 const REVIEW = 3;
 const PAY = 4;
 
+// The first step when the email needs no code
+const CONTACT_STEP: StepInfo = { label: "Contact", title: "Your mobile and email" };
+const CONTACT_HINT = "Enter your mobile number and email, so we can reach you. / अपना मोबाइल नंबर और ईमेल दर्ज करें।";
+
 const STEP_HINTS = [
   "We verify your email first, so we can reach you. / पहले ईमेल सत्यापित होगा।",
   "Tell us who you are and where you study. / आप कौन हैं और कहाँ पढ़ते हैं।",
@@ -111,9 +129,9 @@ const STEP_HINTS = [
 
 const STEP_FIELDS: Record<number, Field[]> = {
   0: ["mobileNo", "email"],
-  1: ["fullName", "fatherName", "gender", "universityId", "districtId", "collegeId", "courseId", "batchId"],
+  1: ["fullName", "fatherName", "gender", "collegeId", "courseId", "batchId"],
   2: ["degree", "department", "departmentOther", "semester", "academicSessionId", "majorSubjectId", "registrationNumber", "collegeRollNumber"],
-  3: ["password", "confirmPassword", "termsAccepted"],
+  3: ["password", "confirmPassword", "termsAccepted", "registrationDate"],
 };
 
 // The step that holds each field, so a server-side field error can take the user back to it
@@ -122,6 +140,8 @@ const STEP_OF_FIELD = Object.fromEntries(
 ) as Partial<Record<string, number>>;
 
 const NUMBER_PATTERN = /^\d{1,20}$/;
+// Same as the backend: 8-72 characters
+const PASSWORD_MAX = 72;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // The email proof from /auth/register/email/verify-otp lives 30 minutes; refresh a little early
 const EMAIL_PROOF_MAX_MS = 29 * 60 * 1000;
@@ -130,7 +150,7 @@ const EMAIL_PROOF_MAX_MS = 29 * 60 * 1000;
 const isOthersDepartment = (code: string) => code.endsWith("_OTHERS");
 
 const REQUIRED: Field[] = [
-  "mobileNo", "email", "fullName", "fatherName", "gender", "universityId", "districtId", "collegeId", "courseId", "batchId",
+  "mobileNo", "email", "fullName", "fatherName", "gender", "collegeId", "courseId", "batchId",
   "degree", "department", "semester", "academicSessionId", "majorSubjectId", "registrationNumber", "collegeRollNumber", "password", "confirmPassword",
 ];
 
@@ -145,6 +165,7 @@ const validate = (values: RegistrationValues) => {
   }
   if (values.email && !EMAIL_PATTERN.test(values.email)) errors.email = "Enter a valid email address / सही ईमेल दर्ज करें";
   if (values.password && values.password.length < 8) errors.password = "Password must be at least 8 characters / कम से कम 8 अक्षर";
+  if (values.password.length > PASSWORD_MAX) errors.password = `Password can be at most ${PASSWORD_MAX} characters / अधिकतम ${PASSWORD_MAX} अक्षर`;
   if (values.confirmPassword && values.confirmPassword !== values.password) errors.confirmPassword = "Passwords do not match / पासवर्ड मेल नहीं खाते";
   if (isOthersDepartment(values.department) && !values.departmentOther.trim()) {
     errors.departmentOther = "Enter your department name / अपने विभाग का नाम लिखें";
@@ -160,6 +181,27 @@ const validate = (values: RegistrationValues) => {
 // so "+91 98765-43210" becomes "9876543210" instead of "9198765432".
 const mobileDigits = (raw: string) => raw.trim().replace(/^\+91/, "").replace(/\D/g, "").slice(0, 10);
 const digitsOnly = (raw: string, max = 20) => raw.replace(/\D/g, "").slice(0, max);
+
+// "DD-MM-YYYY" of an API date ("2026-12-31" or "2026-12-31T23:59:00", India time)
+const dayOf = (value?: string) => {
+  const match = value?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : undefined;
+};
+
+// Admin (late registration): when the batch's registration ended, its status and fee
+const lateBatchDetail = (batch: InternshipBatch) =>
+  [
+    batch.registrationStartDate || batch.registrationEndDate ? `Registration ${dayOf(batch.registrationStartDate) ?? "…"} to ${dayOf(batch.registrationEndDate) ?? "…"}` : undefined,
+    batch.status,
+    `Fee ${formatFee(batch.fee)}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+const todayIso = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+};
 
 const formatFee = (fee?: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(fee ?? 0));
@@ -180,9 +222,13 @@ interface RegistrationSession {
   batch?: InternshipBatch;
 }
 
+export type RegistrationMode = "self" | "cyber-cafe" | "admin";
+
 interface StudentRegistrationFormProps {
-  // "cyber-cafe" registers on behalf of a student while the cafe stays signed in.
-  mode?: "self" | "cyber-cafe";
+  // "cyber-cafe" registers on behalf of a student while the cafe stays signed in. "admin" is the super admin's late
+  // (back-dated) registration: a batch whose registration is over, an optional registration date, cash payment.
+  // The admin's registration answer has no login token, so its `response.token` is "".
+  mode?: RegistrationMode;
   // Shown at the right of the card heading (e.g. "Already registered? Sign in")
   headerAction?: ReactNode;
   // Offered next to "this email is already registered"
@@ -238,9 +284,19 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
   const [emailChecking, setEmailChecking] = useState(false);
   // Set when the backend says this email already has an account (shown under the field with a Sign in link)
   const [emailTaken, setEmailTaken] = useState("");
+  // Amount of the order create-order returned: what is charged, shown instead of the batch fee once known
+  const [orderAmount, setOrderAmount] = useState<number | null>(null);
   // Errors the backend reported for a field's value (already registered, rejected): shown until that value changes
   const [serverErrors, setServerErrors] = useState<Partial<Record<Field, { text: string; value: string }>>>({});
-  const options = useRegistrationOptions();
+  const options = useRegistrationOptions(mode === "admin" ? "admin" : "public");
+  // GET /public/config: false = no email code step and no emailVerificationToken (null while it loads)
+  const [otpRequired, setOtpRequired] = useState<boolean | null>(null);
+  // Cyber cafe: whether it may take cash and how much more (GET /cyber-cafe/payments)
+  const [cashInfo, setCashInfo] = useState<CafeCashInfo | null>(null);
+  const [cashNote, setCashNote] = useState("");
+  // Admin cash payment: paper receipt number and payment date (both optional)
+  const [cashReceipt, setCashReceipt] = useState("");
+  const [cashDate, setCashDate] = useState("");
   const bodyRef = useRef<HTMLDivElement>(null);
   // Set when the registration is finished, so the cleared draft is not written again
   const completed = useRef(false);
@@ -250,17 +306,49 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
     bodyRef.current?.scrollTo?.({ top: 0 });
   }, [step]);
 
+  // Whether the email needs a code. If the setting cannot be read, the code step is kept (it works either way).
+  useEffect(() => {
+    let active = true;
+    masterDataApi
+      .config()
+      .then((config) => active && setOtpRequired(config.emailVerificationRequired !== false))
+      .catch(() => active && setOtpRequired(true));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // A cyber cafe's cash permission is read when the payment step opens (an admin can change it at any time)
+  const loadCashInfo = () => {
+    if (mode !== "cyber-cafe") return;
+    cafePaymentApi
+      .info()
+      .then(setCashInfo)
+      .catch(() => setCashInfo(null));
+  };
+  useEffect(() => {
+    if (step === PAY) loadCashInfo();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, mode]);
+
   // After a reload: the dependent lists (colleges, batches, departments) are loaded again for the restored choices
   useEffect(() => {
     if (!draft) return;
     toast.success("Welcome back. Your saved progress was restored. / आपकी सहेजी हुई जानकारी वापस आ गई।");
-    void options.loadColleges(values.universityId, values.districtId);
-    void options.loadBatches(values.courseId).then((list) => {
-      // The batch chosen before the reload closed or filled up meanwhile
-      if (!list || draft.session || !values.batchId || list.some((item) => String(item.id) === values.batchId)) return;
-      setFieldValue("batchId", "");
-      toast.error("The batch you chose is no longer open. Please choose another batch. / चुना गया बैच अब खुला नहीं है।");
-    });
+    // The chosen college is found again by its code (or name), then its batches are loaded
+    const collegeText = values.collegeCode || values.collegeName;
+    if (values.collegeId && collegeText.trim().length >= COLLEGE_SEARCH_MIN) {
+      void options.searchColleges(collegeText, true).then((list) => {
+        const college = list?.find((item) => String(item.id) === values.collegeId);
+        if (!college) return;
+        void options.loadBatches(values.courseId, college).then((batches) => {
+          // The batch chosen before the reload closed or filled up meanwhile
+          if (!batches || draft.session || !values.batchId || batches.some((item) => String(item.id) === values.batchId)) return;
+          setFieldValue("batchId", "");
+          toast.error("The batch you chose is no longer open. Please choose another batch. / चुना गया बैच अब खुला नहीं है।");
+        });
+      });
+    }
     void options.loadDegreeOptions(values.degree);
     if (draft.session && !draft.session.registrationId) void resolveRegistrationId(draft.session);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -282,7 +370,9 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
   const resolveRegistrationId = async (current: RegistrationSession) => {
     setRegistrationError("");
     try {
-      const { registrationId } = await authApi.getStudentDetails(current.response.token);
+      // The admin has no token of the student: the student is read by id with the admin's own token
+      const { registrationId } =
+        mode === "admin" ? await authApi.getStudentById(current.response.studentId ?? current.response.userId) : await authApi.getStudentDetails(current.response.token);
       if (!registrationId) throw new Error("Your registration could not be found. Please try again.");
       setSession({ ...current, registrationId });
     } catch (error) {
@@ -293,11 +383,15 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
         const email = values.email.trim();
         const mobile = useMobileAvailability(values.mobileNo);
         const proofValid = Boolean(emailProof) && emailProof?.email === email && Date.now() - (emailProof?.verifiedAt ?? 0) < EMAIL_PROOF_MAX_MS;
+        // Without the code step a valid address is enough
+        const emailReady = otpRequired === false ? EMAIL_PATTERN.test(email) : proofValid;
+        // The student's own token for the consent letter; the admin and the cafe use their stored session where it differs
+        const studentToken = mode === "admin" ? undefined : session?.response.token;
         const showMobileProblem = mobile.status === "taken" || mobile.status === "invalid" || mobile.status === "error";
         const mobileOk = mobile.status === "available" || mobile.status === "error";
 
-        const selectedUniversity = options.universities.find((item) => String(item.id) === values.universityId);
-        const selectedCollege = options.colleges.find((item) => String(item.id) === values.collegeId);
+        const selectedCollege: MasterCollege | undefined = options.knownColleges.get(Number(values.collegeId));
+        const selectedUniversity = selectedCollege?.university;
         const selectedCourse = options.courses.find((item) => String(item.id) === values.courseId);
         const selectedBatch = session?.batch ?? options.batches.find((item) => String(item.id) === values.batchId);
         const selectedDegree = options.degrees.find((item) => item.code === values.degree);
@@ -309,8 +403,9 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
         const batchFee = Number(selectedBatch?.fee ?? 0);
         // Only a batch known to be free skips the payment; an unknown fee is charged as the backend's order says
         const freeBatch = selectedBatch !== undefined && batchFee === 0;
-        // The fee shown: some colleges pay a fixed fee instead of the batch fee (lib/college-fee.ts)
-        const fee = freeBatch ? 0 : displayFee(batchFee, { id: values.collegeId, code: selectedCollege?.code, name: selectedCollege?.name }) ?? batchFee;
+        // The batch list is read for the chosen college, so its fee is already the fee for that college (its special fee
+        // or the batch fee). What is charged is the backend's order (or the cash payment's server-set amount).
+        const fee = freeBatch ? 0 : orderAmount ?? batchFee;
         const locked = Boolean(session);
 
         // The errors of the current values, computed here (not by Formik, whose validation can run on the values from just
@@ -429,7 +524,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
             goTo(firstBad);
             return;
           }
-          if (!emailProof || !proofValid) {
+          if (otpRequired !== false && (!emailProof || !proofValid)) {
             setEmailProof(null);
             setCodeEmail(null);
             toast.error("Please verify your email again to continue.");
@@ -440,11 +535,11 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
           setBusy(true);
           setSubmitError("");
           try {
-            const response = await authApi.registerStudent(
-              {
+            const payload = {
                 fullName: values.fullName.trim(),
                 email,
-                emailVerificationToken: emailProof.token,
+                // Only when the email code step is on
+                ...(otpRequired !== false && emailProof ? { emailVerificationToken: emailProof.token } : {}),
                 mobileNo: values.mobileNo,
                 password: values.password,
                 confirmPassword: values.confirmPassword,
@@ -461,10 +556,25 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                 collegeRollNumber: values.collegeRollNumber.trim(),
                 batchId: Number(values.batchId),
                 termsAccepted: values.termsAccepted,
-              },
+            };
+            let response: AuthResponse;
+            if (mode === "admin") {
+              // Late registration: the answer is the student's details without a token (the student signs in with the
+              // password entered here)
+              const { raw, student } = await adminApi.registerStudent({ ...payload, ...(values.registrationDate ? { registrationDate: values.registrationDate } : {}) });
+              response = {
+                token: "",
+                userId: (raw as { userId?: string }).userId ?? student.id ?? "",
+                name: student.fullName ?? values.fullName.trim(),
+                email,
+                role: "STUDENT",
+                studentId: student.id,
+                registrationId: student.registrationId,
+              } as AuthResponse;
+            } else {
               // A cyber cafe is signed in; the backend links the registration to it from this token
-              mode === "cyber-cafe",
-            );
+              response = await authApi.registerStudent(payload, mode === "cyber-cafe");
+            }
             // The email token is single-use, so it is spent now
             setEmailProof(null);
             const created: RegistrationSession = { response, registrationId: response.registrationId, batch: selectedBatch };
@@ -522,6 +632,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                   description: info.description,
                   customer: { name: values.fullName.trim(), contact: values.mobileNo },
                   notes: { ...info.notes, registeredVia: mode === "cyber-cafe" ? "CYBER_CAFE" : "SELF" },
+                  onOrder: setOrderAmount,
                 });
                 setPayment(paid);
               } catch (error) {
@@ -534,43 +645,87 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
               }
             }
             if (paid) await confirmRegistrationPayment(paid, response.token);
-
-            // Finished: the saved draft is no longer needed
-            completed.current = true;
-            clearDraft(scope);
-            onComplete(response, paid ? "Payment received. Your acceptance letter is ready." : "Registration completed.", {
-              id: response.studentId ?? response.userId,
-              fullName: values.fullName.trim(),
-              fatherName: values.fatherName.trim(),
-              email,
-              mobileNo: values.mobileNo,
-              degree: selectedDegree?.label ?? values.degree,
-              department: departmentName,
-              semester: Number(values.semester),
-              academicSession: selectedSession?.name,
-              majorSubject: selectedSubject?.name,
-              registrationNumber: values.registrationNumber.trim(),
-              collegeRollNumber: values.collegeRollNumber.trim(),
-              universityName: selectedUniversity?.name,
-              universityCode: selectedUniversity?.code,
-              collegeName: selectedCollege?.name,
-              collegeCode: selectedCollege?.code,
-              courseName: selectedCourse?.name,
-              courseCode: selectedCourse?.code,
-              batchName: selectedBatch?.batchName,
-              fee: selectedBatch ? fee : undefined,
-              paymentStatus: paid ? "PAID" : "NOT REQUIRED",
-              // The payment check marks the registration ENROLLED on the backend
-              registrationStatus: paid ? "ENROLLED" : undefined,
-              paymentId: paid?.paymentId,
-              registrationId,
-              registrationDate: new Date().toISOString(),
-            });
+            finish(paid ?? undefined, paid ? "Payment received. Your acceptance letter is ready." : "Registration completed.", paid ? "UPI" : undefined);
           } catch (error) {
             const text = error instanceof Error ? error.message : "Unable to complete registration.";
+            // The registration was paid meanwhile (e.g. in cash at the cyber cafe): it is finished
+            if (/already\s+paid/i.test(text)) {
+              finish(undefined, "This registration is already paid.", "CASH");
+              return;
+            }
             setSubmitError(text);
             setBusy(false);
             toast.error(text);
+          }
+        };
+
+        // Finished (paid online or in cash, or free): the saved draft is no longer needed. The admin may also finish
+        // without a payment (the registration stays unpaid).
+        const finish = (paid: { paymentId?: string } | undefined, message: string, method?: "UPI" | "CASH", unpaid = false) => {
+          if (!session?.registrationId) return;
+          const { response, registrationId } = session;
+          completed.current = true;
+          clearDraft(scope);
+          onComplete(response, message, {
+            id: response.studentId ?? response.userId,
+            fullName: values.fullName.trim(),
+            fatherName: values.fatherName.trim(),
+            email,
+            mobileNo: values.mobileNo,
+            degree: selectedDegree?.label ?? values.degree,
+            department: departmentName,
+            semester: Number(values.semester),
+            academicSession: selectedSession?.name,
+            majorSubject: selectedSubject?.name,
+            registrationNumber: values.registrationNumber.trim(),
+            collegeRollNumber: values.collegeRollNumber.trim(),
+            universityName: selectedUniversity?.name,
+            universityCode: selectedUniversity?.code,
+            collegeName: selectedCollege?.name,
+            collegeCode: selectedCollege?.code,
+            courseName: selectedCourse?.name,
+            courseCode: selectedCourse?.code,
+            batchName: selectedBatch?.batchName,
+            fee: selectedBatch ? fee : undefined,
+            paymentStatus: unpaid ? "PENDING" : "PAID",
+            paymentMethod: method,
+            registrationStatus: unpaid ? "REGISTERED" : "ENROLLED",
+            paymentId: paid?.paymentId,
+            registrationId,
+            registrationDate: values.registrationDate || new Date().toISOString(),
+          });
+        };
+
+        // Cash: a cyber cafe allowed to take cash (its own student) or the super admin (late registration). The amount,
+        // receipt number and date come from the server.
+        const acceptCash = async () => {
+          if (!session?.registrationId || !consentReady(consent) || busy) return;
+          const amountText = selectedBatch ? formatFee(fee) : "the payable amount";
+          const ok = await confirmAction({
+            title: `Accept ${amountText} in cash?`,
+            message: (
+              <span>
+                {values.fullName.trim() || "The student"} is marked as paid in cash and enrolled. {mode === "cyber-cafe" ? "You hand this cash over to the admin later." : "A receipt is recorded."}
+              </span>
+            ),
+            confirmLabel: "Accept cash",
+          });
+          if (!ok) return;
+          setBusy(true);
+          setSubmitError("");
+          try {
+            const result: CashPaymentResult =
+              mode === "admin"
+                ? await adminPaymentApi.acceptCash(session.registrationId, { receiptNumber: cashReceipt.trim(), paidDate: cashDate, note: cashNote.trim() })
+                : await cafePaymentApi.acceptCash(session.registrationId, cashNote);
+            const receipt = result.receiptNumber ? ` Receipt ${result.receiptNumber}.` : "";
+            finish({ paymentId: result.paymentId }, `Cash payment of ${formatRupees(result.amount ?? fee)} recorded.${receipt}`, "CASH");
+          } catch (error) {
+            const text = error instanceof Error ? error.message : "The cash payment could not be recorded.";
+            setSubmitError(text);
+            toast.error(text);
+            setBusy(false);
+            if (mode === "cyber-cafe") loadCashInfo();
           }
         };
 
@@ -591,6 +746,33 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
               toast.error("Please wait while we check your mobile number.");
               return;
             }
+            if (otpRequired === false) {
+              // No code step: the email only has to be valid and not registered yet
+              setFieldTouched("email", true);
+              if (!EMAIL_PATTERN.test(email)) {
+                toast.error("Enter a valid email address.");
+                return;
+              }
+              setBusy(true);
+              setEmailTaken("");
+              try {
+                const result = await authApi.checkAvailability({ email });
+                if (result.emailExists) {
+                  setEmailTaken(result.messages?.email ?? "This email is already registered. Please sign in instead. / यह ईमेल पहले से पंजीकृत है, साइन इन करें।");
+                  return;
+                }
+              } catch (error) {
+                // A rejected format is the user's to fix; a failed check must not block (the register call checks again)
+                if (error instanceof ApiError && error.status === 400) {
+                  setEmailTaken(error.message);
+                  return;
+                }
+              } finally {
+                setBusy(false);
+              }
+              goTo(DETAILS);
+              return;
+            }
             if (!proofValid) {
               setFieldTouched("email", true);
               toast.error(email && EMAIL_PATTERN.test(email) ? "Verify your email with the 6-digit code to continue." : "Enter your email and verify it with the 6-digit code.");
@@ -600,7 +782,8 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
             return;
           }
           if (step === REVIEW) return void createAccount();
-          if (step === PAY) return void completePayment();
+          // The admin takes cash; everyone else pays online (a cafe can also take cash from the payment section)
+          if (step === PAY) return void (mode === "admin" && !freeBatch ? acceptCash() : completePayment());
 
           if (!stepIsValid(step)) return;
           if (step === ACADEMIC) {
@@ -634,8 +817,24 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
         // Not while a payment waits for its confirmation: only this form holds the payment's details
         const canRestart = (hasProgress || locked) && !payment;
         const backDisabled = busy || step === VERIFY || step === PAY;
-        const nextLabel = step === REVIEW ? "Create account" : step === PAY ? (payment || freeBatch ? "Complete registration" : selectedBatch ? `Pay ${formatFee(fee)}` : "Pay now") : "Save & continue";
-        const nextDisabled = busy || (step === PAY && (!session?.registrationId || !consentReady(consent))) || options.loading || (step <= ACADEMIC && Boolean(options.error));
+        const nextLabel =
+          step === REVIEW
+            ? "Create account"
+            : step === PAY
+              ? payment || freeBatch
+                ? "Complete registration"
+                : mode === "admin"
+                  ? `Accept cash ${selectedBatch ? formatFee(fee) : ""}`.trim()
+                  : selectedBatch
+                    ? `Pay ${formatFee(fee)}${mode === "cyber-cafe" ? " online" : ""}`
+                    : "Pay now"
+              : "Save & continue";
+        const nextDisabled =
+          busy ||
+          (step === PAY && (!session?.registrationId || !consentReady(consent))) ||
+          options.loading ||
+          (step === VERIFY && otpRequired === null) ||
+          (step <= ACADEMIC && Boolean(options.error));
 
         // ---- the contents of each step
         const verifyStepContent = (
@@ -685,20 +884,20 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                   enterKeyHint="send"
                   placeholder="you@email.com"
                   value={values.email}
-                  readOnly={Boolean(codeEmail) || proofValid}
+                  readOnly={otpRequired !== false && (Boolean(codeEmail) || proofValid)}
                   onChange={(event) => {
                     setEmailTaken("");
                     handleChange(event);
                   }}
                   onBlur={() => setFieldTouched("email", true)}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter" && !codeEmail && EMAIL_PATTERN.test(email)) {
+                    if (otpRequired !== false && event.key === "Enter" && !codeEmail && EMAIL_PATTERN.test(email)) {
                       event.preventDefault();
                       void startEmailVerification();
                     }
                   }}
                 />
-                {proofValid && (
+                {otpRequired !== false && proofValid && (
                   <span className="reg-status-icon" aria-hidden="true">
                     <CheckCircle2 size={18} />
                   </span>
@@ -716,7 +915,12 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                   )}
                 </p>
               )}
-              {proofValid ? (
+              {/* The email code step is switched off by GET /public/config: no code is sent or asked for */}
+              {otpRequired === false ? null : otpRequired === null ? (
+                <p className="registration-status" role="status">
+                  <LoaderCircle className="spin" size={16} /> Loading…
+                </p>
+              ) : proofValid ? (
                 <p className="reg-verified" role="status">
                   <ShieldCheck size={16} /> Email verified / ईमेल सत्यापित
                   <button
@@ -748,7 +952,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
               )}
             </div>
 
-            {codeEmail && !proofValid && (
+            {otpRequired !== false && codeEmail && !proofValid && (
               <div className="reg-otp">
                 <p className="reg-otp-title action-note">
                   Enter the 6-digit code sent to <b>{codeEmail}</b>
@@ -836,60 +1040,49 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
               <Building2 size={16} />,
               "College and internship / कॉलेज और इंटर्नशिप",
               <>
-                <div className="reg-field">
-                  <label>University / विश्वविद्यालय</label>
-                  <Pick
-                    ariaLabel="University"
-                    value={values.universityId}
-                    onValueChange={(value) => {
-                      setFieldValue("universityId", value);
-                      setFieldValue("collegeId", "");
-                      void options.loadColleges(value, values.districtId);
-                    }}
-                    onBlur={() => setFieldTouched("universityId", true)}
-                    disabled={options.loading || !options.universities.length}
-                    options={options.universities.map((item) => ({ value: String(item.id), label: item.name }))}
-                    placeholder="Select university / विश्वविद्यालय चुनें"
-                  />
-                  {message("universityId")}
-                </div>
-                <div className="reg-field">
-                  <label>District / जिला</label>
-                  <Pick
-                    ariaLabel="District"
-                    value={values.districtId}
-                    onValueChange={(value) => {
-                      setFieldValue("districtId", value);
-                      setFieldValue("collegeId", "");
-                      void options.loadColleges(values.universityId, value);
-                    }}
-                    onBlur={() => setFieldTouched("districtId", true)}
-                    disabled={options.loading || !options.districts.length}
-                    options={options.districts.map((item) => ({ value: String(item.id), label: item.name }))}
-                    placeholder="Select district / जिला चुनें"
-                  />
-                  {message("districtId")}
-                </div>
                 <div className="reg-field is-wide">
                   <label>College / कॉलेज</label>
                   <Pick
                     ariaLabel="College"
                     value={values.collegeId}
-                    onValueChange={(value) => setFieldValue("collegeId", value)}
-                    onBlur={() => setFieldTouched("collegeId", true)}
-                    disabled={!values.universityId || !values.districtId || options.collegesLoading || !options.colleges.length}
-                    options={options.colleges.map((item) => ({ value: String(item.id), label: item.name }))}
-                    placeholder={
-                      options.collegesLoading
-                        ? "Loading colleges…"
-                        : !values.universityId || !values.districtId
-                          ? "Select university and district first"
-                          : options.colleges.length
-                            ? "Select college / कॉलेज चुनें"
-                            : "No colleges available"
+                    onSearch={(query) => void options.searchColleges(query)}
+                    searching={options.collegesLoading}
+                    searchPlaceholder="Type the college name, code or town"
+                    selectedLabel={values.collegeName ? collegeLabel({ name: values.collegeName, code: values.collegeCode }) : undefined}
+                    emptyText={
+                      options.collegeError
+                        ? options.collegeError
+                        : options.collegeQuery.length < COLLEGE_SEARCH_MIN
+                          ? "Type at least 2 letters of the college name, code or town"
+                          : "No college found. Check the spelling or try the town name."
                     }
+                    onValueChange={(value) => {
+                      const college = options.knownColleges.get(Number(value));
+                      if (!college) return;
+                      setFieldValue("collegeId", value);
+                      setFieldValue("collegeName", college.name);
+                      setFieldValue("collegeCode", college.code ?? "");
+                      setFieldValue("universityId", college.university ? String(college.university.id) : "");
+                      setFieldValue("districtId", college.district ? String(college.district.id) : "");
+                      // The fee depends on the college, so the batches are read again for it
+                      setFieldValue("batchId", "");
+                      void options.loadBatches(values.courseId, college);
+                    }}
+                    onBlur={() => setFieldTouched("collegeId", true)}
+                    options={options.colleges.map((item) => ({
+                      value: String(item.id),
+                      label: collegeLabel(item),
+                      detail: [item.city, item.district?.name, item.university?.code ?? item.university?.name].filter(Boolean).join(" · "),
+                    }))}
+                    placeholder="Search your college / अपना कॉलेज खोजें"
                   />
-                  {options.collegeError ? <small className="field-error">{options.collegeError}</small> : message("collegeId")}
+                  {values.collegeId && selectedCollege?.university && (
+                    <small className="reg-hint reg-hint-flat">
+                      {selectedCollege.university.name}
+                      {selectedCollege.district ? ` · ${selectedCollege.district.name}` : ""}
+                    </small>
+                  )}
+                  {message("collegeId")}
                 </div>
                 <div className="reg-field">
                   <label>{COURSE_LABEL_BILINGUAL}</label>
@@ -899,7 +1092,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                     onValueChange={(value) => {
                       setFieldValue("courseId", value);
                       setFieldValue("batchId", "");
-                      void options.loadBatches(value);
+                      void options.loadBatches(value, selectedCollege);
                     }}
                     onBlur={() => setFieldTouched("courseId", true)}
                     disabled={options.loading || !options.courses.length}
@@ -918,16 +1111,25 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                       setFieldValue("batchId", value);
                     }}
                     onBlur={() => setFieldTouched("batchId", true)}
-                    disabled={!values.courseId || options.batchesLoading || !options.batches.length}
-                    options={options.batches.map((item) => ({ value: String(item.id), label: item.batchName }))}
+                    disabled={!values.courseId || !values.collegeId || options.batchesLoading || !options.batches.length}
+                    options={options.batches.map((item) => ({
+                      value: String(item.id),
+                      label: item.batchName,
+                      // The admin sees when registration ended (public screens never show batch dates)
+                      detail: mode === "admin" ? lateBatchDetail(item) : undefined,
+                    }))}
                     placeholder={
                       options.batchesLoading
                         ? "Loading batches…"
-                        : !values.courseId
-                          ? `Select ${COURSE_LABEL} first / पहले प्रस्तावित कोर्स चुनें`
-                          : options.batches.length
-                            ? "Select batch / बैच चुनें"
-                            : "No batch is open for registration right now"
+                        : !values.collegeId
+                          ? "Choose your college first / पहले कॉलेज चुनें"
+                          : !values.courseId
+                            ? `Select ${COURSE_LABEL} first / पहले प्रस्तावित कोर्स चुनें`
+                            : options.batches.length
+                              ? "Select batch / बैच चुनें"
+                              : mode === "admin"
+                                ? "No batch of this course has finished its registration"
+                                : "No batch is open for registration right now"
                     }
                   />
                   {options.batchError ? <small className="field-error">{options.batchError}</small> : message("batchId")}
@@ -1079,11 +1281,11 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
           <>
             <dl className="reg-summary">
               {summary("Mobile", `+91 ${values.mobileNo}`, VERIFY)}
-              {summary("Email", <>{email} <span className="reg-ok">verified</span></>, VERIFY)}
+              {summary("Email", <>{email} {otpRequired !== false && <span className="reg-ok">verified</span>}</>, VERIFY)}
               {summary("Name", values.fullName, DETAILS)}
               {summary("Parent / guardian", values.fatherName, DETAILS)}
               {summary("University", selectedUniversity?.name, DETAILS)}
-              {summary("College", selectedCollege?.name, DETAILS)}
+              {summary("College", selectedCollege ? collegeLabel(selectedCollege) : values.collegeName, DETAILS)}
               {summary(COURSE_LABEL, selectedCourse?.name, DETAILS)}
               {summary("Batch", selectedBatch?.batchName, DETAILS)}
               {summary("Degree", selectedDegree?.label, ACADEMIC)}
@@ -1117,6 +1319,26 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                   </span>
                 </label>
                 {message("termsAccepted")}
+                {mode === "admin" && (
+                  <div className="reg-field is-wide">
+                    <label htmlFor="reg-registrationDate">Registration date (optional)</label>
+                    <DateTimeField
+                      id="reg-registrationDate"
+                      value={values.registrationDate}
+                      min={selectedBatch?.registrationStartDate?.slice(0, 10)}
+                      max={selectedBatch?.registrationEndDate?.slice(0, 10)}
+                      onValueChange={(value) => setFieldValue("registrationDate", value)}
+                    />
+                    <small className="reg-hint reg-hint-flat">
+                      Inside the batch's registration dates
+                      {selectedBatch?.registrationStartDate || selectedBatch?.registrationEndDate
+                        ? ` (${dayOf(selectedBatch?.registrationStartDate) ?? "…"} to ${dayOf(selectedBatch?.registrationEndDate) ?? "…"})`
+                        : ""}
+                      . Left empty, the last day of the batch's registration is used.
+                    </small>
+                    {message("registrationDate")}
+                  </div>
+                )}
                 {submitError && (
                   <p className="reg-error" role="alert">
                     {submitError}
@@ -1127,36 +1349,27 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
           </>
         );
 
-        // The consent letter and the payment share one step: the letter is uploaded first, then "Pay" opens
+        // Cash for a cyber cafe: allowed by the admin, within what is left of its cash limit
+        const cafeCashLeft = cashInfo?.remainingLimit;
+        const cafeCashFits = !selectedBatch || cafeCashLeft == null || Number(cafeCashLeft) >= fee;
+        const showCafeCash = mode === "cyber-cafe" && Boolean(cashInfo?.cashAllowed) && !payment && !freeBatch;
+
+        // The consent letter and the payment share one step: the letter is uploaded first, then "Pay" opens.
+        // (No profile photo here: it can be added later from the acceptance letter page.)
         const payStep = (
           <>
             {section(
-              <Camera size={16} />,
-              "1 · Upload Profile Image / प्रोफ़ाइल फोटो अपलोड करें",
-              <>
-                <p className="reg-lead action-note">
-                  Add a passport-size photo. It is printed on the acceptance letter and shown to the college when the QR code is scanned.
-                  <small lang="hi">पासपोर्ट साइज़ फोटो जोड़ें। यह स्वीकृति पत्र पर छपेगी और QR स्कैन करने पर कॉलेज को दिखेगी।</small>
-                </p>
-                {session?.registrationId ? (
-                  <PhotoUpload registrationId={session.registrationId} authToken={session.response.token} />
-                ) : (
-                  <p className="registration-status" role="status">
-                    <LoaderCircle className="spin" size={16} /> Loading your registration…
-                  </p>
-                )}
-              </>,
-            )}
-            {section(
               <FileCheck2 size={16} />,
-              "2 · Consent letter / सहमति पत्र",
+              "1 · Consent letter / सहमति पत्र",
               <>
                 <p className="reg-lead action-note">
-                  Upload the consent letter signed by your college. Payment opens once it is uploaded.
-                  <small lang="hi">कॉलेज द्वारा हस्ताक्षरित सहमति पत्र अपलोड करें। अपलोड के बाद भुगतान खुलेगा।</small>
+                  {mode === "admin"
+                    ? "Upload the consent letter signed by the college. You can approve it in the same step."
+                    : "Upload the consent letter signed by your college. Payment opens once it is uploaded."}
+                  {mode !== "admin" && <small lang="hi">कॉलेज द्वारा हस्ताक्षरित सहमति पत्र अपलोड करें। अपलोड के बाद भुगतान खुलेगा।</small>}
                 </p>
                 {session?.registrationId ? (
-                  <ConsentUpload registrationId={session.registrationId} authToken={session.response.token} onChange={setConsent} />
+                  <ConsentUpload registrationId={session.registrationId} authToken={studentToken} onChange={setConsent} adminApprove={mode === "admin"} />
                 ) : registrationError ? (
                   <div className="registration-status registration-status-error" role="alert">
                     <span>{registrationError}</span>
@@ -1173,7 +1386,7 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
             )}
             {section(
               <CreditCard size={16} />,
-              "3 · Payment / भुगतान",
+              "2 · Payment / भुगतान",
               <>
                 <PaymentSummary
                   name={values.fullName.trim()}
@@ -1188,8 +1401,63 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                 />
                 {!consentReady(consent) && !payment && (
                   <p className="reg-hint reg-hint-flat action-note" role="status">
-                    Upload your consent letter above to unlock payment. / भुगतान के लिए पहले सहमति पत्र अपलोड करें।
+                    {mode === "admin"
+                      ? "Upload the consent letter above before taking the payment."
+                      : "Upload your consent letter above to unlock payment. / भुगतान के लिए पहले सहमति पत्र अपलोड करें।"}
                   </p>
+                )}
+                {mode === "admin" && !freeBatch && (
+                  <div className="reg-cash">
+                    <p className="reg-cash-title">
+                      <Banknote size={16} /> Cash payment
+                    </p>
+                    <p className="reg-hint reg-hint-flat">The amount is always the student's payable amount. Both fields are optional.</p>
+                    <div className="reg-fields">
+                      <div className="reg-field">
+                        <label htmlFor="reg-cash-receipt">Receipt number</label>
+                        <Input id="reg-cash-receipt" value={cashReceipt} maxLength={50} onChange={(event) => setCashReceipt(event.target.value)} placeholder="Paper receipt-book number (empty = created automatically)" />
+                      </div>
+                      <div className="reg-field">
+                        <label htmlFor="reg-cash-date">Paid on</label>
+                        <DateTimeField id="reg-cash-date" value={cashDate} min={values.registrationDate || undefined} max={todayIso()} onValueChange={(value) => setCashDate(value)} />
+                        <small className="reg-hint reg-hint-flat">Today or earlier, not before the registration date. Empty = today.</small>
+                      </div>
+                      <div className="reg-field is-wide">
+                        <label htmlFor="reg-cash-note">Note</label>
+                        <Input id="reg-cash-note" value={cashNote} maxLength={250} onChange={(event) => setCashNote(event.target.value)} placeholder="e.g. Paid at office" />
+                      </div>
+                    </div>
+                    <button type="button" className="button button-outline reg-cash-skip" disabled={busy || !session?.registrationId} onClick={() => finish(undefined, "Student registered. The payment is still pending.", undefined, true)}>
+                      Finish without payment
+                    </button>
+                  </div>
+                )}
+                {showCafeCash && (
+                  <div className="reg-cash">
+                    <p className="reg-cash-title">
+                      <Banknote size={16} /> Cash payment
+                    </p>
+                    <p className="reg-hint reg-hint-flat">
+                      Cash you can still take: <b>{formatRupees(cafeCashLeft)}</b> (limit {formatRupees(cashInfo?.cashLimit)}, cash you hold {formatRupees(cashInfo?.unsettledCash)}).
+                    </p>
+                    {!cafeCashFits && (
+                      <p className="reg-hint reg-hint-flat action-note" role="status">
+                        Your cash limit is reached. Hand over the cash you hold to the admin, or take this payment online.
+                      </p>
+                    )}
+                    <div className="reg-field is-wide">
+                      <label htmlFor="reg-cash-note">Note (optional)</label>
+                      <Input id="reg-cash-note" value={cashNote} maxLength={250} onChange={(event) => setCashNote(event.target.value)} placeholder="e.g. Paid at shop" />
+                    </div>
+                    <button
+                      type="button"
+                      className="button action-button reg-cash-accept"
+                      disabled={busy || !session?.registrationId || !consentReady(consent) || !cafeCashFits}
+                      onClick={() => void acceptCash()}
+                    >
+                      <Banknote size={16} /> Accept cash {selectedBatch ? formatFee(fee) : ""}
+                    </button>
+                  </div>
                 )}
                 {submitError && (
                   <p className="reg-error" role="alert">
@@ -1208,6 +1476,8 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
           </>
         );
         const bodies = [verifyStep, detailsStep, academicStep, reviewStep, payStep];
+        // Without the email code the first step is "Contact"
+        const steps = otpRequired === false ? [CONTACT_STEP, ...STEPS.slice(1)] : STEPS;
 
         return (
           <Form
@@ -1223,8 +1493,14 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                 <GraduationCap size={22} />
               </span>
               <div className="reg-head-text">
-                <h2>{mode === "cyber-cafe" ? "Register a student" : "Student registration"}</h2>
-                <p>{mode === "cyber-cafe" ? "Fill in the student's details and complete the payment." : "Register for your internship in a few quick steps."}</p>
+                <h2>{mode === "cyber-cafe" ? "Register a student" : mode === "admin" ? "Late registration" : "Student registration"}</h2>
+                <p>
+                  {mode === "cyber-cafe"
+                    ? "Fill in the student's details and complete the payment."
+                    : mode === "admin"
+                      ? "Register a student in a batch whose registration is over, then record the consent letter and the cash payment."
+                      : "Register for your internship in a few quick steps."}
+                </p>
               </div>
               <div className="reg-head-actions">
                 {canRestart && (
@@ -1236,13 +1512,13 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
               </div>
             </header>
 
-            <RegistrationStepper steps={STEPS} current={step} reached={reached} locked={locked} onSelect={goTo} />
+            <RegistrationStepper steps={steps} current={step} reached={reached} locked={locked} onSelect={goTo} />
 
             <div className="reg-body" ref={bodyRef}>
               {options.loading && (
                 <div className="registration-status registration-status-loading" role="status" aria-busy="true">
                   <Skeleton height={14} width="min(22rem, 90%)" />
-                  <span className="skeleton-sr">Loading universities, districts and courses…</span>
+                  <span className="skeleton-sr">Loading courses and form options…</span>
                 </div>
               )}
               {options.error && step <= 3 && (
@@ -1254,8 +1530,8 @@ function RegistrationFlow({ mode = "self", scope, draft, onRestart, headerAction
                 </div>
               )}
               <div className="reg-step-head">
-                <h3 className="reg-step-title">{STEPS[step].title}</h3>
-                <p className="action-note">{STEP_HINTS[step]}</p>
+                <h3 className="reg-step-title">{steps[step].title}</h3>
+                <p className="action-note">{step === VERIFY && otpRequired === false ? CONTACT_HINT : STEP_HINTS[step]}</p>
               </div>
               <div className="reg-step-panel" key={step}>
                 {bodies[step]}

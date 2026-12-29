@@ -9,22 +9,22 @@ export const STUDENT_FAQS: Faq[] = [
   {
     question: "How do I register for an internship?",
     answer:
-      "Choose “Student registration”, verify your mobile number and email with the 6-digit code we send, fill in your details (personal, college, Purposed Course and batch), review them and create your account. Then add your profile picture, upload your college consent letter and pay the convenience fee. The form saves your progress, so a refresh does not lose what you typed.",
+      "Choose “Student registration”, enter your mobile number and email, fill in your details (personal, college, Purposed Course and batch), review them and create your account. Then upload your college consent letter and pay the convenience fee. The form saves your progress, so a refresh does not lose what you typed.",
   },
   {
-    question: "Why do I have to verify my email?",
+    question: "Why is my email important?",
     answer:
-      "We email a 6-digit code to the address you enter. It is valid for 10 minutes. Once you enter it, you have 30 minutes to finish the registration. The account is created already verified, so there is no second step later.",
+      "Attendance, class timings and internship instructions are sent to the email you enter, so type it carefully. After payment your WhatsApp group link is also shown on your student home.",
   },
   {
     question: "Which documents do I need?",
     answer:
-      "A consent letter signed by your college is required before you can pay: a photo or PDF of it of any size (made smaller than 400 KB automatically). A passport-size photo of any size is optional; it is resized automatically and printed on your acceptance letter. Keep your university registration number ready; the college roll number is optional.",
+      "A consent letter signed by your college is required before you can pay: a photo or PDF of it of any size (made smaller than 500 KB automatically). A passport-size photo of any size can be added later from your student home; it is resized automatically. Keep your university registration number ready; the college roll number is optional.",
   },
   {
     question: "How do I pay?",
     answer:
-      "Payment opens as soon as your consent letter is uploaded and not rejected. You pay through Razorpay Checkout with UPI, debit card, credit card or net banking. The convenience fee is shown in the last step of the registration and cannot be edited. If you close the tab after paying, just refresh: the payment is confirmed automatically.",
+      "Payment opens as soon as your consent letter is uploaded and not rejected. You pay through Razorpay Checkout with UPI, debit card, credit card or net banking. If a cyber cafe registers you, it may also take the fee in cash (only cafes allowed by the admin). The convenience fee is shown in the last step of the registration and cannot be edited. If you close the tab after paying, just refresh: the payment is confirmed automatically.",
   },
   {
     question: "When do I get my acceptance letter?",
@@ -67,12 +67,12 @@ export const CAFE_FAQS: Faq[] = [
   {
     question: "How do I register a student?",
     answer:
-      "Use the same registration form students use. You stay signed in as the cafe, so the registration is linked to your cafe. The student's email still needs the 6-digit code, so the student reads it out to you. After the details you upload the consent letter and take the payment.",
+      "Use the same registration form students use. You stay signed in as the cafe, so the registration is linked to your cafe. Type the student's email carefully: classes and instructions are sent there. After the details you upload the consent letter and take the payment.",
   },
   {
     question: "How is the payment made?",
     answer:
-      "The convenience fee is shown in the last step and is paid online through Razorpay Checkout (UPI, cards, net banking). You never type an amount. When the payment is confirmed the student is enrolled and the acceptance letter can be downloaded or printed.",
+      "The convenience fee is shown in the last step and is paid online through Razorpay Checkout (UPI, cards, net banking). If the admin has allowed your cafe to take cash, an “Accept cash” button is shown too, up to your cash limit; you hand the cash over to the admin later. You never type an amount. When the payment is confirmed the student is enrolled and the acceptance letter can be downloaded or printed.",
   },
   {
     question: "Can I see all the students I registered?",

@@ -8,6 +8,7 @@ import {
   type MasterAcademicSession,
   type MasterMajorSubject,
   type StudentApiResponse,
+  type StudentRegistrationPayload,
 } from "./auth-api";
 import { invalidate } from "./cache";
 export type { AdminStudentRow, StudentFilters, StudentPage } from "./student-page";
@@ -44,6 +45,8 @@ export interface AdminCollege {
   active?: boolean;
   university?: { id: number; name: string; code?: string };
   district?: { id: number; name: string };
+  // One fee for every course and batch of the college; null / absent = the normal batch fee
+  specialFee?: number | null;
 }
 
 export interface AdminCourse extends InternshipCourse {
@@ -112,6 +115,10 @@ export interface CollegeInput {
   state?: string;
   pincode?: string;
   active?: boolean;
+  // Sets one fee for all courses and batches of the college (new registrations only)
+  specialFee?: number;
+  // Removes the college fee (leaving specialFee out keeps the current value)
+  clearSpecialFee?: boolean;
 }
 
 export interface CourseInput {
@@ -164,13 +171,26 @@ export interface BatchUpdateInput {
   clearClassTime?: boolean;
 }
 
-// PATCH /admin/students/{studentId}: only the fields that changed; fatherName "" removes it
+// PATCH /admin/students/{studentId}: only the fields that changed; fatherName "" and collegeRollNumber "" remove them.
+// The university registration number cannot be edited.
 export interface StudentUpdateInput {
   fullName?: string;
   fatherName?: string;
   mobileNo?: string;
+  // Must not be used by another account (409)
+  email?: string;
   majorSubjectId?: number;
+  collegeRollNumber?: string;
+  // "YYYY-MM-DD", inside the batch's registration dates
+  registrationDate?: string;
 }
+
+// POST /admin/students/register: the normal registration fields, for a batch whose registration is over (closed
+// batches too). registrationDate ("YYYY-MM-DD") is optional: empty = the last day of the batch's registration.
+export type LateRegistrationInput = Omit<StudentRegistrationPayload, "emailVerificationToken"> & {
+  emailVerificationToken?: string;
+  registrationDate?: string;
+};
 
 export interface WhatsappGroupInput {
   collegeId?: number;
@@ -246,6 +266,12 @@ export const adminApi = {
   // Answers with the student's full details after the change
   updateStudent: (studentId: string, body: StudentUpdateInput) =>
     write<StudentApiResponse>("PATCH", `/admin/students/${encodeURIComponent(studentId)}`, body).then(toStudentDetails),
+  // Late (back-dated) registration. The answer is the student's details, without a login token.
+  registerStudent: (body: LateRegistrationInput) =>
+    write<StudentApiResponse>("POST", "/admin/students/register", body).then((raw) => ({ raw, student: toStudentDetails(raw) })),
+  // e.g. when a form was filled in wrongly; 400 "Email could not be sent: …" when the mail server fails
+  emailStudent: (studentId: string, body: { subject: string; message: string }) =>
+    write<{ message: string }>("POST", `/admin/students/${encodeURIComponent(studentId)}/email`, body),
 
   letters: (filters: { collegeCode?: string; courseCode?: string; academicSession?: string }) =>
     get<AdminLetter[]>(`/admin/acceptance-letters${query(filters)}`),

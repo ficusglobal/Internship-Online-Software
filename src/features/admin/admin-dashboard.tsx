@@ -1,4 +1,4 @@
-import { BookOpen, Building2, CalendarCheck, CreditCard, FileCheck2, FileText, GraduationCap, Landmark, LayoutDashboard, Library, type LucideIcon, MessageCircle, Settings, ShieldCheck, Store, Users } from "lucide-react";
+import { BookOpen, Building2, CalendarCheck, ClipboardPlus, CreditCard, FileCheck2, FileText, GraduationCap, Landmark, LayoutDashboard, Library, type LucideIcon, MessageCircle, Settings, ShieldCheck, Store, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { adminApi, type AdminDistrict, type AdminUniversity } from "../../lib/admin-api";
@@ -12,6 +12,8 @@ import { CoursesSection } from "./admin-courses";
 import { LettersSection } from "./admin-letters";
 import { MastersSection } from "./admin-masters";
 import { ConsentsSection } from "./admin-consents";
+import { LateRegistrationSection } from "./admin-late-registration";
+import { PaymentsSection } from "./admin-payments";
 import { Overview } from "./admin-overview";
 import { AcademicSessionsSection, MajorSubjectsSection } from "./admin-reference";
 import { adminFilterSource, StudentListPanel } from "./student-list-panel";
@@ -22,7 +24,7 @@ import { AppShell } from "../../shared/components/app-shell";
 import { COURSES_LABEL } from "../../constants/labels";
 import { ConfirmHost } from "../../shared/components/confirm-dialog";
 
-type Section = "overview" | "students" | "attendance" | "cafes" | "consents" | "colleges" | "courses" | "masters" | "reference" | "whatsapp" | "letters" | "administrators";
+type Section = "overview" | "students" | "late-registration" | "payments" | "attendance" | "cafes" | "consents" | "colleges" | "courses" | "masters" | "reference" | "whatsapp" | "letters" | "administrators";
 
 interface SectionConfig {
   id: Section;
@@ -39,6 +41,8 @@ interface SectionConfig {
 const SECTIONS: SectionConfig[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard, superAdminOnly: true, group: "" },
   { id: "students", label: "Students", icon: Users, superAdminOnly: false, group: "People" },
+  { id: "late-registration", label: "Late registration", icon: ClipboardPlus, superAdminOnly: true, group: "People" },
+  { id: "payments", label: "Payments", icon: CreditCard, superAdminOnly: true, group: "People" },
   { id: "cafes", label: "Cyber cafes", icon: Store, superAdminOnly: true, group: "People" },
   { id: "consents", label: "Consent letters", icon: FileCheck2, superAdminOnly: true, group: "People" },
   { id: "letters", label: "Acceptance letters", icon: FileText, superAdminOnly: true, group: "People" },
@@ -54,7 +58,6 @@ const SECTIONS: SectionConfig[] = [
 
 // Parts of the dashboard whose backend APIs are not ready yet. They are shown but disabled.
 const UNAVAILABLE = [
-  { label: "Payments", icon: CreditCard },
   { label: "Internships", icon: GraduationCap },
   { label: "Settings", icon: Settings },
 ];
@@ -144,7 +147,7 @@ export function AdminDashboard({ name, accountRole, onLogout }: AdminDashboardPr
             <>
               {/* The list is /admin/students (SUPER_ADMIN only); a university admin only has the lookup */}
               {superAdmin && !studentId && <StudentListPanel title="Students" text="All registered students. Filters, search and page are kept in the address, so a view can be shared." fetchPage={adminApi.students} source={adminFilterSource} showRegisteredBy exportScope="university" onOpen={openStudent} emptyText="No students registered yet." />}
-              <StudentsSection canEdit={superAdmin} initialId={studentId} onLookup={openStudent} onBack={superAdmin ? () => choose("students") : undefined} />
+              <StudentsSection canEdit={superAdmin} cashAs={superAdmin ? "admin" : undefined} initialId={studentId} onLookup={openStudent} onBack={superAdmin ? () => choose("students") : undefined} />
             </>
           )}
           {section === "attendance" && <AttendanceSection superAdmin={superAdmin} />}
@@ -167,6 +170,8 @@ export function AdminDashboard({ name, accountRole, onLogout }: AdminDashboardPr
                   <CafesSection onOpen={openCafe} />
                 ))}
               {section === "consents" && <ConsentsSection />}
+              {section === "late-registration" && <LateRegistrationSection onOpenStudent={openStudent} />}
+              {section === "payments" && <PaymentsSection />}
               {section === "colleges" && <CollegesSection universities={universities} districts={districts} />}
               {section === "courses" && <CoursesSection />}
               {section === "masters" && (

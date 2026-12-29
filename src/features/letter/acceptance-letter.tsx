@@ -19,7 +19,6 @@ import { PaymentCancelledError } from "../../lib/payment";
 import { checkoutRegistration, confirmRegistrationPayment, describePayment } from "../../lib/registration-payment";
 import { formatCurrency } from "../../lib/utils";
 import { PaymentSummary } from "../../shared/components/payment-summary";
-import { displayFee } from "../../lib/college-fee";
 import { ConsentUpload } from "../consent/consent-upload";
 import { PhotoUpload } from "../photo/photo-upload";
 import { EmailOtp } from "../registration/email-otp";
@@ -161,11 +160,13 @@ export function AcceptanceLetter({
   const cancelled = details?.registrationStatus === "CANCELLED";
   const needsPayment = Boolean(registrationId) && !paid && !cancelled;
 
-  // /student/me has no fee, so the amount shown on the payment card comes from the batch in the master data
+  // The amount on the payment card: the registration's payable amount when /student/me gives it, else the batch's fee
+  // for the student's college from the master data. (Razorpay charges the backend's order either way.)
   const [batchInfo, setBatchInfo] = useState<{ fee: number } | null>(null);
   const courseNameForFee = details?.courseName;
   const batchNameForFee = details?.batchName;
-  const feeKnown = details?.fee != null;
+  const collegeIdForFee = details?.collegeId;
+  const feeKnown = details?.payableAmount != null;
   useEffect(() => {
     if (!needsPayment || feeKnown || !courseNameForFee || !batchNameForFee) return;
     let active = true;
@@ -173,7 +174,7 @@ export function AcceptanceLetter({
       try {
         const course = (await masterDataApi.courses()).find((item) => item.name === courseNameForFee);
         if (!course) return;
-        const batch = (await masterDataApi.batches(course.id)).find((item) => item.batchName === batchNameForFee);
+        const batch = (await masterDataApi.batches(course.id, collegeIdForFee ? Number(collegeIdForFee) : undefined)).find((item) => item.batchName === batchNameForFee);
         if (!batch || !active) return;
         setBatchInfo({ fee: Number(batch.fee) });
       } catch {
@@ -183,9 +184,10 @@ export function AcceptanceLetter({
     return () => {
       active = false;
     };
-  }, [needsPayment, feeKnown, courseNameForFee, batchNameForFee]);
-  // Some colleges pay a fixed fee instead of the batch fee (lib/college-fee.ts)
-  const payFee = displayFee(details?.fee ?? batchInfo?.fee, { code: details?.collegeCode, name: details?.collegeName });
+  }, [needsPayment, feeKnown, courseNameForFee, batchNameForFee, collegeIdForFee]);
+  // Amount of the order create-order returned (what is charged), once the student has started paying
+  const [orderAmount, setOrderAmount] = useState<number | null>(null);
+  const payFee = orderAmount ?? details?.payableAmount ?? batchInfo?.fee ?? details?.fee;
 
   // Pays the registration from this page (used when the student left the form before paying)
   const payNow = async () => {
@@ -196,6 +198,7 @@ export function AcceptanceLetter({
       const payment = await checkoutRegistration({
         registrationId: details.registrationId,
         authToken: token,
+        onOrder: setOrderAmount,
         ...describePayment(details),
         customer: {
           name: details.fullName ?? "",
@@ -216,6 +219,18 @@ export function AcceptanceLetter({
         toast.error(`Payment received, but the letter could not be issued yet: ${message}`);
       }
     } catch (err) {
+      // Paid meanwhile, e.g. in cash at the cyber cafe: the page shows the paid state and issues the letter
+      if (err instanceof Error && /already\s+paid/i.test(err.message) && details?.registrationId) {
+        setDetails({ ...details, registrationStatus: "ENROLLED", paymentStatus: "PAID" });
+        toast.success("This registration is already paid.");
+        try {
+          setLetter(await acceptanceLetterApi.generate(details.registrationId, token));
+          setIssueError("");
+        } catch (issue) {
+          setIssueError(issue instanceof Error ? issue.message : "Unknown error");
+        }
+        return;
+      }
       if (err instanceof PaymentCancelledError) {
         toast.error("Payment cancelled. You can pay again from this page.");
       } else if (isEmailNotVerified(err)) {

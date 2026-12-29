@@ -1,4 +1,5 @@
-import { Ban, ClipboardPlus, Clock, Plus, RefreshCw, Users } from "lucide-react";
+import { Ban, Banknote, ClipboardPlus, Clock, Plus, RefreshCw, Users } from "lucide-react";
+import { CafeCashSection } from "./cafe-cash";
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { AcceptanceLetter } from "../letter/acceptance-letter";
@@ -20,13 +21,19 @@ import { cafeApi, type CafeSummary } from "../../lib/cafe-api";
 import { paths } from "../../lib/routes";
 import type { StudentDetails } from "../../lib/auth-api";
 
-export type CafeSection = "students" | "registration";
+export type CafeSection = "students" | "cash" | "registration";
 
-// URL part of each section: /cyber-cafe/students and /cyber-cafe/internship-registration
-const SECTION_PATH: Record<CafeSection, string> = { students: "students", registration: "internship-registration" };
+// URL part of each section: /cyber-cafe/students, /cyber-cafe/cash-payments and /cyber-cafe/internship-registration
+const SECTION_PATH: Record<CafeSection, string> = { students: "students", cash: "cash-payments", registration: "internship-registration" };
 
 const GROUPS: ShellNavGroup[] = [
-  { heading: "", items: [{ id: "students", label: "Students", icon: Users }] },
+  {
+    heading: "",
+    items: [
+      { id: "students", label: "Students", icon: Users },
+      { id: "cash", label: "Cash payments", icon: Banknote },
+    ],
+  },
   { heading: "Registration", items: [{ id: "registration", label: "Internship Registration", icon: ClipboardPlus }] },
 ];
 
@@ -139,8 +146,11 @@ export function CyberCafeWorkspace({ name, verifiedAtSignIn, section, studentId,
           initialId={studentId}
           showLookup={false}
           backLabel="All students"
+          cashAs="cafe"
           onBack={() => onNavigate(paths.cafeSection(SECTION_PATH.students))}
         />
+      ) : current === "cash" ? (
+        <CafeCashSection />
       ) : current === "students" ? (
         <CafeStudents summary={summary} canRegister={canRegister} listVersion={listVersion} onOpen={(id) => onNavigate(paths.cafeStudent(id))} />
       ) : !canRegister ? null : summary.loading && !summary.data && verifiedAtSignIn === undefined ? (

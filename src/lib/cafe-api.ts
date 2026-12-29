@@ -24,6 +24,10 @@ export interface CyberCafe {
   paidStudents?: number;
   pendingStudents?: number;
   cancelledStudents?: number;
+  // Cash payments: allowed by a super admin, up to cashLimit of cash held (unsettledCash) at a time
+  cashAllowed?: boolean;
+  cashLimit?: number | null;
+  unsettledCash?: number | null;
 }
 
 // GET /cyber-cafe/summary

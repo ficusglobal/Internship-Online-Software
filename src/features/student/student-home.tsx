@@ -8,6 +8,7 @@ import { Button } from "../../shared/components/ui";
 import { BrandLogo } from "../../shared/components/brand-logo";
 import { EmailNotice } from "../registration/email-notice";
 import { ProfilePhoto } from "./profile-photo";
+import { WhatsappGroupCard } from "./whatsapp-group-card";
 import { DetailPills } from "../../shared/components/detail-pills";
 import "../../styles/student-home.css";
 import "../../styles/consent.css";
@@ -266,6 +267,9 @@ export function StudentHome({ name, onOpenLetter, onLogout }: StudentHomeProps) 
             );
           })}
         </div>
+
+        {/* The group link is on the dashboard once paid (API guide: the dashboard is the main place) */}
+        {paid && student?.registrationId && <WhatsappGroupCard registrationId={student.registrationId} />}
 
         {!cancelled && <EmailNotice registered />}
 

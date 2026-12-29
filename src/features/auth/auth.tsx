@@ -16,7 +16,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Theme, University } from "../../types";
 import { Button, PasswordInput } from "../../shared/components/ui";
-import { authApi, masterDataApi, type AuthResponse, type StudentDetails } from "../../lib/auth-api";
+import { ApiError, authApi, masterDataApi, type AuthResponse, type StudentDetails } from "../../lib/auth-api";
 import { toast } from "../../shared/components/toast";
 import { ConfirmHost } from "../../shared/components/confirm-dialog";
 import { saveSession, tokenExpiry, type AccountRole } from "../../lib/session";
@@ -135,6 +135,8 @@ interface CredentialsFormProps {
   onRegister?: () => void;
   onCyberCafeRegister?: () => void;
   onForgotPassword?: () => void;
+  // After too many wrong passwords (429) sign-in is refused until this time (ms)
+  lockedUntil?: number | null;
 }
 
 interface CredentialsValues {
@@ -148,7 +150,16 @@ function CredentialsForm({
   onRegister,
   onCyberCafeRegister,
   onForgotPassword,
+  lockedUntil,
 }: CredentialsFormProps) {
+  // Ticks once a second while sign-in is locked, so the button shows the time left and opens again by itself
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!lockedUntil || lockedUntil <= Date.now()) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [lockedUntil]);
+  const waitSeconds = lockedUntil ? Math.max(0, Math.ceil((lockedUntil - now) / 1000)) : 0;
   const accountLabel =
     role === "admin"
       ? "Administrator"
@@ -213,8 +224,14 @@ function CredentialsForm({
               Forgot password?
             </button>
           )}
-          <Button type="submit">
-            Sign in <ArrowRight size={16} />
+          <Button type="submit" disabled={waitSeconds > 0}>
+            {waitSeconds > 0 ? (
+              `Try again in ${Math.floor(waitSeconds / 60)}:${String(waitSeconds % 60).padStart(2, "0")}`
+            ) : (
+              <>
+                Sign in <ArrowRight size={16} />
+              </>
+            )}
           </Button>
           {onRegister && (
             <p className="auth-switch-line">
@@ -250,8 +267,7 @@ export function SignIn({ view, onAuthenticated, theme, setTheme }: SignInProps) 
   // dropdowns appear without waiting. Failures are ignored here; the form retries on its own.
   useEffect(() => {
     void Promise.allSettled([
-      masterDataApi.universities(),
-      masterDataApi.districts(),
+      masterDataApi.config(),
       masterDataApi.courses(),
       masterDataApi.degrees(),
       masterDataApi.academicSessions(),
@@ -263,6 +279,8 @@ export function SignIn({ view, onAuthenticated, theme, setTheme }: SignInProps) 
   const studentFlow: StudentFlow = view === "register" ? "details" : view === "cafe-register" ? "register" : "login";
   const publicPage: PublicPage | null = view === "home" || view === "features" || view === "contact" ? view : null;
   const [authError, setAuthError] = useState("");
+  // 429 after too many wrong passwords: the sign-in button waits until then
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   // Student "Forgot password" flow, shown in place of the sign-in form
   const resetting = view === "forgot-password";
   // A message from one screen must not show on the next
@@ -320,6 +338,11 @@ export function SignIn({ view, onAuthenticated, theme, setTheme }: SignInProps) 
       const message = error instanceof Error ? error.message : "Unable to continue. Please try again.";
       setAuthError(message);
       toast.error(`${operation} failed: ${message}`);
+      // "Too many wrong passwords. Please try again in X minute(s)…": the button waits that long (1 minute if not said)
+      if (error instanceof ApiError && error.status === 429) {
+        const minutes = Number(/(\d+)\s*minute/i.exec(message)?.[1] ?? 1);
+        setLockedUntil(Date.now() + Math.max(1, minutes) * 60_000);
+      }
     }
   };
   const navigation = (
@@ -534,6 +557,7 @@ export function SignIn({ view, onAuthenticated, theme, setTheme }: SignInProps) 
                   onCyberCafeRegister={showCyberCafeRegister}
                   onForgotPassword={role === "student" ? () => navigate(paths.forgotPassword) : undefined}
                   onSubmit={submitCredentials}
+                  lockedUntil={lockedUntil}
                 />
               )}
               {!resetting && authError && (

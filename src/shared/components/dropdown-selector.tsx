@@ -6,6 +6,8 @@ import "../../styles/dropdown-fit.css";
 interface DropdownOption {
   label: string;
   value: string;
+  // A second, smaller line under the label (e.g. the town and university of a college)
+  detail?: string;
 }
 
 interface DropdownSelectorProps {
@@ -20,6 +22,17 @@ interface DropdownSelectorProps {
   options: DropdownOption[];
   placeholder?: string;
   value: string;
+  /** Server search: called with what is typed (and "" when the list opens); `options` are then the answer as they
+   *  come, not filtered here. */
+  onSearch?: (query: string) => void;
+  // While a server search runs
+  searching?: boolean;
+  // Shown when there are no options (default "No matching options")
+  emptyText?: string;
+  // The label of the chosen value when it is not among the options (a server search shows other results)
+  selectedLabel?: string;
+  // Placeholder of the search box
+  searchPlaceholder?: string;
 }
 
 /** A shared non-native dropdown, matching the panel's university selector. */
@@ -33,16 +46,26 @@ export function DropdownSelector({
   options,
   placeholder,
   value,
+  onSearch,
+  searching = false,
+  emptyText = "No matching options",
+  selectedLabel,
+  searchPlaceholder,
 }: DropdownSelectorProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [placement, setPlacement] = useState<CSSProperties | undefined>();
-  const selected = options.find((option) => option.value === value);
-  const filteredOptions = options.filter((option) =>
-    option.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
-  );
+  const found = options.find((option) => option.value === value);
+  const selected = found ?? (value && selectedLabel ? { value, label: selectedLabel } : undefined);
+  const filteredOptions = onSearch
+    ? options
+    : options.filter((option) => option.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const search = (next: string) => {
+    setQuery(next);
+    onSearch?.(next);
+  };
   useEffect(() => {
     const close = (event: MouseEvent) => {
       if (root.current && !root.current.contains(event.target as Node)) {
@@ -84,6 +107,7 @@ export function DropdownSelector({
   const choose = (nextValue: string) => {
     onValueChange(nextValue);
     setQuery("");
+    onSearch?.("");
     setOpen(false);
     onBlur?.();
   };
@@ -92,6 +116,7 @@ export function DropdownSelector({
     if (floating) place();
     setOpen((current) => {
       if (current) setQuery("");
+      if (current) onSearch?.("");
       return !current;
     });
   };
@@ -124,11 +149,15 @@ export function DropdownSelector({
           <input
             className="dropdown-search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={`Search ${ariaLabel?.toLocaleLowerCase() ?? "options"}`}
+            onChange={(event) => search(event.target.value)}
+            placeholder={searchPlaceholder ?? `Search ${ariaLabel?.toLocaleLowerCase() ?? "options"}`}
             autoFocus
           />
-          {filteredOptions.length ? (
+          {searching ? (
+            <p className="dropdown-empty" role="status">
+              Searching…
+            </p>
+          ) : filteredOptions.length ? (
             filteredOptions.map((option) => (
               <button
                 type="button"
@@ -138,12 +167,19 @@ export function DropdownSelector({
                 className={option.value === value ? "selected" : ""}
                 onClick={() => choose(option.value)}
               >
-                <span>{option.label}</span>
+                {option.detail ? (
+                  <span className="dropdown-option-text">
+                    <span>{option.label}</span>
+                    <small>{option.detail}</small>
+                  </span>
+                ) : (
+                  <span>{option.label}</span>
+                )}
                 {option.value === value && <Check size={15} />}
               </button>
             ))
           ) : (
-            <p className="dropdown-empty">No matching options</p>
+            <p className="dropdown-empty">{emptyText}</p>
           )}
         </div>
       )}

@@ -1,5 +1,6 @@
-import { ArrowLeft, Ban, Check } from "lucide-react";
+import { ArrowLeft, Ban, Banknote, Check, HandCoins } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { adminPaymentApi, formatRupees } from "../../lib/payments-api";
 import { adminApi } from "../../lib/admin-api";
 import { adminCafeApi, cafeApproval, type CyberCafe } from "../../lib/cafe-api";
 import { useAsync } from "../../lib/use-async";
@@ -10,10 +11,12 @@ import { DropdownSelector } from "../../shared/components/dropdown-selector";
 import { ErrorState } from "../../shared/components/error-state";
 import { Pagination } from "../../shared/components/pagination";
 import { Skeleton, TableSkeleton } from "../../shared/components/skeleton";
-import { ActiveBadge, EmptyState, FieldMessage, FormModal, Panel, rowLink, SearchInput, SummaryCards, useAdminForm } from "./admin-ui";
+import { ActiveBadge, EmptyState, FieldMessage, FormAlert, FormModal, Panel, rowLink, SearchInput, SummaryCards, useAdminForm } from "./admin-ui";
+import { toast } from "../../shared/components/toast";
+import "../../styles/cash.css";
 import { adminFilterSource, StudentListPanel } from "./student-list-panel";
 
-const CAFE_COLUMNS = ["Shop", "Status", "Reason / remark", "Owner", "Email", "Mobile", "Address", "Total", "Paid", "Pending", "Cancelled", "Joined", "Actions"];
+const CAFE_COLUMNS = ["Shop", "Status", "Reason / remark", "Owner", "Email", "Mobile", "Address", "Total", "Paid", "Pending", "Cancelled", "Cash", "Cash limit", "Cash held", "Joined", "Actions"];
 
 const dash = (value?: string | number | null) => (value == null || value === "" ? "—" : value);
 const date = (value?: string) => (value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toLocaleDateString("en-IN") : "—");
@@ -159,6 +162,9 @@ export function CafesSection({ onOpen }: { onOpen: (cafeId: string) => void }) {
                       <td>{dash(cafe.paidStudents)}</td>
                       <td>{dash(cafe.pendingStudents)}</td>
                       <td>{dash(cafe.cancelledStudents)}</td>
+                      <td className="admin-nowrap">{cafe.cashAllowed == null ? "—" : cafe.cashAllowed ? "Allowed" : "Not allowed"}</td>
+                      <td className="admin-nowrap">{cafe.cashAllowed ? formatRupees(cafe.cashLimit) : "—"}</td>
+                      <td className="admin-nowrap">{cafe.unsettledCash ? formatRupees(cafe.unsettledCash) : "—"}</td>
                       <td className="admin-nowrap">{date(cafe.joinedAt)}</td>
                       <td>
                         <CafeActions cafe={cafe} onReview={(decision) => setReview({ cafe, decision })} />
@@ -193,6 +199,7 @@ export function CafeStudentsPage({ cafeId, onBack, onOpenStudent }: { cafeId: st
   const cafe = useAsync(() => adminCafeApi.one(cafeId), [cafeId]);
   const info = cafe.data;
   const [decision, setDecision] = useState<CafeDecision | null>(null);
+  const [cashModal, setCashModal] = useState<"" | "permission" | "settle">("");
 
   return (
     <>
@@ -211,6 +218,14 @@ export function CafeStudentsPage({ cafeId, onBack, onOpenStudent }: { cafeId: st
               <p>Cyber cafe details</p>
             </div>
             <div className="admin-panel-actions">
+              <button type="button" className="button button-outline" onClick={() => setCashModal("permission")} title={isApproved(info) ? undefined : "Activate the cafe first"} disabled={!isApproved(info) && !info.cashAllowed}>
+                <Banknote size={15} /> Cash permission
+              </button>
+              {Number(info.unsettledCash ?? 0) > 0 && (
+                <button type="button" className="button button-outline" onClick={() => setCashModal("settle")}>
+                  <HandCoins size={15} /> Settle cash
+                </button>
+              )}
               <CafeActions cafe={info} onReview={setDecision} />
             </div>
           </header>
@@ -227,6 +242,9 @@ export function CafeStudentsPage({ cafeId, onBack, onOpenStudent }: { cafeId: st
               { label: "Paid", value: info.paidStudents?.toString() },
               { label: "Payment pending", value: info.pendingStudents?.toString() },
               { label: "Cancelled", value: info.cancelledStudents?.toString() },
+              { label: "Cash payments", value: info.cashAllowed == null ? undefined : info.cashAllowed ? "Allowed" : "Not allowed" },
+              { label: "Cash limit", value: info.cashAllowed ? formatRupees(info.cashLimit) : undefined },
+              { label: "Cash held (not settled)", value: info.cashAllowed || info.unsettledCash ? formatRupees(info.unsettledCash ?? 0) : undefined },
               { label: isApproved(info) ? "Remark" : "Reason", value: info.verificationNote, wide: true },
               { label: "Address", value: info.address, wide: true },
             ]}
@@ -244,6 +262,26 @@ export function CafeStudentsPage({ cafeId, onBack, onOpenStudent }: { cafeId: st
         onOpen={onOpenStudent}
         emptyText="This cyber cafe has not registered any student yet."
       />
+      {info && cashModal === "permission" && (
+        <CashPermissionModal
+          cafe={info}
+          onClose={() => setCashModal("")}
+          onSaved={() => {
+            setCashModal("");
+            cafe.reload();
+          }}
+        />
+      )}
+      {info && cashModal === "settle" && (
+        <SettleCashModal
+          cafe={info}
+          onClose={() => setCashModal("")}
+          onSaved={() => {
+            setCashModal("");
+            cafe.reload();
+          }}
+        />
+      )}
       {info && decision && (
         <CafeReviewModal
           cafe={info}
@@ -256,5 +294,134 @@ export function CafeStudentsPage({ cafeId, onBack, onOpenStudent }: { cafeId: st
         />
       )}
     </>
+  );
+}
+
+// Allows the cafe to take cash up to a limit of cash held at a time, or stops it (PUT /admin/cyber-cafes/{id}/cash-permission).
+// The cafe must be approved first; a limit is required when allowing.
+function CashPermissionModal({ cafe, onClose, onSaved }: { cafe: CyberCafe; onClose: () => void; onSaved: () => void }) {
+  const form = useAdminForm({ allowed: cafe.cashAllowed ? "yes" : "no", cashLimit: cafe.cashLimit != null ? String(cafe.cashLimit) : "" });
+  const allowing = form.values.allowed === "yes";
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const limit = Number(form.values.cashLimit);
+    const errors: Record<string, string> = {};
+    if (allowing && (!form.values.cashLimit.trim() || !Number.isFinite(limit) || limit <= 0)) errors.cashLimit = "Enter a cash limit greater than 0";
+    void form.save(
+      errors,
+      () => adminPaymentApi.setCashPermission(cafe.cyberCafeId, allowing ? { allowed: true, cashLimit: limit } : { allowed: false }),
+      allowing ? "Cash payments allowed." : "Cash payments stopped.",
+      onSaved,
+    );
+  };
+  return (
+    <FormModal
+      title={`Cash payments for ${cafe.shopName}`}
+      description="An allowed cafe can take the fee in cash from its own students, until the cash it holds reaches the limit. It hands the cash over to you, then you settle it."
+      onClose={onClose}
+      onSubmit={submit}
+      busy={form.busy}
+      formError={form.formError}
+      submitLabel="Save"
+    >
+      <label>
+        Cash payments
+        <DropdownSelector
+          ariaLabel="Cash payments"
+          value={form.values.allowed}
+          onValueChange={form.set("allowed")}
+          options={[
+            { value: "yes", label: "Allowed" },
+            { value: "no", label: "Not allowed" },
+          ]}
+        />
+      </label>
+      {allowing && (
+        <label>
+          Cash limit (₹) *
+          <input className="input" inputMode="decimal" value={form.values.cashLimit} onChange={form.change("cashLimit")} placeholder="e.g. 10000" />
+          <small className="admin-subtext">The most cash the cafe may hold before it hands it over. Cash it holds now: {formatRupees(cafe.unsettledCash ?? 0)}.</small>
+          <FieldMessage name="cashLimit" fields={form.fields} />
+        </label>
+      )}
+    </FormModal>
+  );
+}
+
+// The cafe handed over the money: settles all its unsettled cash, or the payments ticked (POST /admin/cyber-cafes/{id}/settle)
+function SettleCashModal({ cafe, onClose, onSaved }: { cafe: CyberCafe; onClose: () => void; onSaved: () => void }) {
+  const form = useAdminForm({ reference: "" });
+  const payments = useAsync(() => adminPaymentApi.list({ cyberCafeId: cafe.cyberCafeId, method: "CASH", status: "PAID", settled: "false" }), [cafe.cyberCafeId]);
+  // null = all of them
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const rows = payments.data ?? [];
+  const chosen = picked ? rows.filter((row) => picked.has(row.paymentId)) : rows;
+  const amount = chosen.reduce((total, row) => total + Number(row.amount ?? 0), 0);
+
+  const toggle = (paymentId: string) =>
+    setPicked((current) => {
+      const next = new Set(current ?? rows.map((row) => row.paymentId));
+      if (next.has(paymentId)) next.delete(paymentId);
+      else next.add(paymentId);
+      return next;
+    });
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const reference = form.values.reference.trim();
+    const errors: Record<string, string> = {};
+    if (!reference) errors.reference = "Enter the reference of the hand-over (e.g. the UPI transaction number)";
+    if (picked && picked.size === 0) errors.reference = errors.reference ?? "Tick at least one payment";
+    let message = "";
+    void form.save(
+      errors,
+      async () => {
+        const result = await adminPaymentApi.settle(cafe.cyberCafeId, reference, picked ? [...picked] : undefined);
+        message = `Settled ${formatRupees(result.settledAmount ?? amount)}. Cash still held: ${formatRupees(result.unsettledCash ?? 0)}.`;
+      },
+      "",
+      () => {
+        toast.success(message);
+        onSaved();
+      },
+    );
+  };
+
+  return (
+    <FormModal
+      title={`Settle cash from ${cafe.shopName}`}
+      description={`Cash held now: ${formatRupees(cafe.unsettledCash ?? 0)}. Untick payments the cafe has not handed over yet.`}
+      onClose={onClose}
+      onSubmit={submit}
+      busy={form.busy}
+      formError={form.formError}
+      submitLabel={`Settle ${formatRupees(amount)}`}
+    >
+      {payments.error ? (
+        <FormAlert message={`The cash payments could not be loaded: ${payments.error}`} onRetry={payments.reload} />
+      ) : payments.loading ? (
+        <Skeleton height={120} radius={10} />
+      ) : rows.length === 0 ? (
+        <p className="admin-muted">No unsettled cash payment was found. Settling without a list settles everything the cafe holds.</p>
+      ) : (
+        <div className="cash-pick-list" role="group" aria-label="Cash payments to settle">
+          {rows.map((row) => (
+            <label key={row.paymentId}>
+              <input type="checkbox" checked={picked ? picked.has(row.paymentId) : true} onChange={() => toggle(row.paymentId)} />
+              <span>
+                {row.studentName ?? "Student"} · {formatRupees(row.amount)}
+                {row.receiptNumber ? ` · ${row.receiptNumber}` : ""}
+                {row.paidAt ? ` · ${row.paidAt.slice(0, 10).split("-").reverse().join("-")}` : ""}
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+      <label>
+        Reference *
+        <input className="input" value={form.values.reference} onChange={form.change("reference")} maxLength={200} placeholder="e.g. UPI 452198…" />
+        <FieldMessage name="reference" fields={form.fields} />
+      </label>
+    </FormModal>
   );
 }

@@ -13,12 +13,16 @@ interface ConsentUploadProps {
   // Token of the student (a cyber cafe passes the registered student's token); defaults to the session
   authToken?: string;
   onChange?: (summary: ConsentSummary) => void;
+  // SUPER_ADMIN uploading for the student (late registration): may replace any letter and approve it in the same step
+  adminApprove?: boolean;
 }
 
 // Upload, status and preview of a registration's consent letter. Used in the registration form
 // (before payment) and on the acceptance letter page. A new upload resets the review to PENDING;
 // an approved letter cannot be replaced by the student (the backend refuses it).
-export function ConsentUpload({ registrationId, authToken, onChange }: ConsentUploadProps) {
+export function ConsentUpload({ registrationId, authToken, onChange, adminApprove = false }: ConsentUploadProps) {
+  // Admin only: approve the uploaded file at once (on by default)
+  const [approveNow, setApproveNow] = useState(true);
   const [summary, setSummary] = useState<ConsentSummary | null>(null);
   const [loadError, setLoadError] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -84,7 +88,7 @@ export function ConsentUpload({ registrationId, authToken, onChange }: ConsentUp
     setBusy("uploading");
     setFileError("");
     try {
-      const result = await consentApi.upload(registrationId, file, authToken);
+      const result = await consentApi.upload(registrationId, file, authToken, adminApprove && approveNow);
       setSummary(result);
       onChange?.(result);
       setFile(null);
@@ -175,7 +179,7 @@ export function ConsentUpload({ registrationId, authToken, onChange }: ConsentUp
         </Button>
       )}
 
-      {!approved && !cancelled && (
+      {(!approved || adminApprove) && !cancelled && (
         <div className={`consent-picker ${!uploaded || rejected ? "is-todo" : ""}`}>
           <label>
             {uploaded ? "Replace the consent letter / सहमति पत्र बदलें" : "Consent letter / सहमति पत्र"}
@@ -203,6 +207,11 @@ export function ConsentUpload({ registrationId, authToken, onChange }: ConsentUp
             </small>
           )}
           {fileError && <small className="field-error">{fileError}</small>}
+          {adminApprove && (
+            <label className="consent-approve">
+              <input type="checkbox" checked={approveNow} onChange={(event) => setApproveNow(event.target.checked)} /> Approve the letter now
+            </label>
+          )}
           <Button type="button" className="action-button" disabled={!file || busy !== ""} onClick={() => void upload()}>
             {busy === "uploading" || busy === "preparing" ? <LoaderCircle className="spin" size={16} /> : <FileUp size={16} />}
             {busy === "uploading" ? "Uploading…" : busy === "preparing" ? "Preparing… / तैयार हो रहा है…" : "Upload / अपलोड करें"}
